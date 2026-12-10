@@ -5956,14 +5956,18 @@ function oskRender() {
   OSK.el.innerHTML = L.map(r => `<div class="osk-r">${r.map(k => `<button data-k="${esc(k)}" class="${k === ' ' ? 'sp' : k.length > 1 && !/^[a-z]$/.test(k) || /[⌫↵⇧←→⌄]/.test(k) ? 'fn' : ''}${k === 'Done' ? ' go' : ''}${k === '⇧' && up ? ' on' : ''}" aria-label="${{ ' ': 'Space', '⌫': 'Backspace', '↵': 'Enter', '⇧': 'Shift', '←': 'Left', '→': 'Right', '⌄': 'Hide keyboard' }[k] || k}">${k === ' ' ? 'space' : up && /^[a-z]$/.test(k) ? k.toUpperCase() : esc(k)}</button>`).join('')}</div>`).join('');
 }
 function oskPlace() { // dock at the top or bottom, whichever covers less of the field's panel; a typing popup moves clear of it
-  const el = OSK.el, t = OSK.t; if (!t) return; const sr = stage.getBoundingClientRect(), pop = t.closest('#eqPop,#plBar,#sciEd,#dtEd,#fbPanel,#ptable'), box = (pop || t).getBoundingClientRect();
-  const w = Math.min(980, sr.width - 16); el.style.width = w + 'px'; el.style.left = (sr.width - w) / 2 + 'px';
+  const el = OSK.el, t = OSK.t; if (!t) return; const sr = stage.getBoundingClientRect(), pop = t.closest('#eqPop,#plBar,#sciEd,#dtEd,#fbPanel,#ptable,#math_bxDock'), box = (pop || t).getBoundingClientRect();
+  // a tool with a side column (box method, physics, bio…): when there's room, the keyboard sits in the space left of the column,
+  // so the column's buttons (Next, Show all…) are never under it (Drew, iPad landscape)
+  const side = t.closest('.ph-side'), sl = side ? side.getBoundingClientRect().left - sr.left : 0, beside = sl - 16 >= 700;
+  const w = Math.min(980, (beside ? sl : sr.width) - 16); el.style.width = w + 'px'; el.style.left = ((beside ? sl : sr.width) - w) / 2 + 'px';
   const h = el.offsetHeight, bt = box.top - sr.top, bb = box.bottom - sr.top, ov = y => Math.max(0, Math.min(bb, y + h) - Math.max(bt, y));
   const yT = 8, yB = sr.height - h - 8, y = ov(yT) < ov(yB) || (ov(yT) === ov(yB) && (bt + bb) / 2 > sr.height / 2) ? yT : yB; el.style.top = y + 'px';
   if (ov(y) > 0 && pop && pop.id === 'eqPop') { const ph = bb - bt, ny = y === yT ? Math.min(y + h + 8, sr.height - ph - 8) : Math.max(8, y - ph - 8); pop.style.top = ny + 'px'; }
+  if (ov(y) > 0 && pop && pop.id === 'math_bxDock') phy.bxDkClear(pop, y === yT, y, h, sr);
 }
 function oskShow(t) { if (OSK.off === t) return; OSK.t = t; OSK.layer = t.id === 'eqIn' ? 'sym' : 'abc'; OSK.shift = false; oskRender(); OSK.el.hidden = false; oskPlace(); }
-function oskHide() { OSK.el.hidden = true; OSK.t = null; }
+function oskHide() { OSK.el.hidden = true; OSK.t = null; try { phy.bxDkBack(); } catch (_) { } }
 function oskSend(t, key, mod = {}) { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...mod }); t.dispatchEvent(e); return e.defaultPrevented; }
 function oskIns(t, s) {
   try { const a = t.selectionStart ?? t.value.length, b = t.selectionEnd ?? a; t.setRangeText(s, a, b, 'end'); } catch (_) { t.value += s; }
@@ -8542,13 +8546,27 @@ function math_bxDkEl() {
   el.addEventListener('input', e => { const k = e.target.dataset && e.target.dataset.bxdin, st = math_bxDkLive(); if (!k || !st) return; st[k] = e.target.value; st.rev = []; st.comb = false; st.fstep = 0; math_bxDkPaint(st, true); });
   let d = null; const hd = e => e.target.closest('.bxd-head') && !e.target.closest('button');
   el.addEventListener('pointerdown', e => { if (!hd(e)) return; const r = el.getBoundingClientRect(); d = { x: e.clientX - r.left, y: e.clientY - r.top, id: e.pointerId }; el.setPointerCapture(e.pointerId); });
-  el.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id) return; el.style.left = clamp(e.clientX - d.x, 0, innerWidth - el.offsetWidth) + 'px'; el.style.top = clamp(e.clientY - d.y, 0, innerHeight - 60) + 'px'; el.style.right = 'auto'; });
+  el.addEventListener('keydown', e => { if (e.target.dataset && e.target.dataset.bxdin) math_bxEnter(e, '[data-bxdstep="1"]', el); });
+  el.addEventListener('pointermove', e => { if (!d || e.pointerId !== d.id) return; delete el.dataset.oskY; el.style.left = clamp(e.clientX - d.x, 0, innerWidth - el.offsetWidth) + 'px'; el.style.top = clamp(e.clientY - d.y, 0, innerHeight - 60) + 'px'; el.style.right = 'auto'; });
   const up = () => { d = null; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   return el;
 }
 function math_bxDkOpen(st) {
   if (!st.bxid) st.bxid = 'bx' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); math_bxDkSt = st.bxid; const el = math_bxDkEl(), was = el.hidden; el.hidden = false; math_bxDkUI();
   if (was) { const r = $('stage').getBoundingClientRect(); el.style.right = 'auto'; el.style.left = Math.max(8, r.right - el.offsetWidth - 14) + 'px'; el.style.top = (r.top + 12) + 'px'; }
+}
+// the on-screen keyboard would cover the step panel: slide it just clear (it's position:fixed, the keyboard sits in the stage),
+// and put it back where it was once the keyboard goes away, unless it was dragged in between
+function math_bxDkClear(el, kbTop, y, h, sr) {
+  const ph = el.offsetHeight, ny = kbTop ? Math.min(y + h + 8, sr.height - ph - 8) : Math.max(8, y - ph - 8);
+  if (el.dataset.oskY == null) el.dataset.oskY = el.style.top; el.style.top = (sr.top + ny) + 'px';
+}
+function math_bxDkBack() { const el = math_bxDk; if (!el || el.dataset.oskY == null) return; el.style.top = el.dataset.oskY; delete el.dataset.oskY; }
+// ↵ in a box field (panel or step panel) is Next, so you can step through without leaving the keyboard (Drew)
+function math_bxEnter(e, sel, root) {
+  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return; const b = root.querySelector(sel); e.preventDefault(); e.stopPropagation(); if (!b || b.disabled) return;
+  const f = e.target, k = f.dataset.bxin || f.dataset.bxdin, at = f.selectionStart; b.click();
+  if (!document.contains(f)) { const n = root.querySelector(`[data-bxin="${k}"]`); if (n) { n.focus(); try { n.setSelectionRange(at, at); } catch (_) { } } } // the panel redraws its inputs; keep typing where you were
 }
 function math_bxDkClose() { math_bxDkSt = null; if (math_bxDk) math_bxDk.hidden = true; }
 function math_bxDkUI() {
@@ -8611,6 +8629,7 @@ function math_bxWire(cv) {
     math_bxSave(); math_bxUI(); });
 }
 phy_TOOLS.box = { ui: math_bxUI, click: math_bxClick, draw: math_bxDraw, stop: () => { }, input: math_bxInput };
+$('phys').addEventListener('keydown', e => { if (phy_S.tab === 'box' && e.target.dataset && e.target.dataset.bxin) math_bxEnter(e, '[data-bxnext],[data-bxstep="1"]', $('phys')); });
 
 /* ---- Name picker and groups (Drew): one roster per class period, tied to the period buttons. Names are only ever shown as
    text (escaped), never used as object keys, cleaned of control characters and capped (60 names, 40 characters each). ---- */
@@ -8804,7 +8823,7 @@ const phy_ITEM = { pmot: 'mot', pproj: 'proj', pcirc: 'circ', popt: 'opt', pwave
 const phy_on = k => !$('phys').hidden && phy_S.tab === phy_ITEM[k];
 function phy_close() { phy_stopAll(); $('phys').hidden = true; syncBar(); }
 function phy_toggle(k) { if (phy_on(k)) { phy_close(); return; } phy_stopAll(); phy_S.tab = phy_ITEM[k]; $('phys').hidden = false; phy_open(); }
-return { perChanged: () => { if (!$('phys').hidden && phy_S.tab === 'pick') phy_render(); if (math_bxDkSt && !math_bxDkLive()) math_bxDkClose(); }, boxDock: st => math_bxDkOpen(st), has: k => k in phy_ITEM, on: phy_on, toggle: phy_toggle, close: phy_close, open: phy_open, stop: phy_stopAll, parts: phy_motParts, state: phy_S };
+return { bxDkClear: math_bxDkClear, bxDkBack: math_bxDkBack, perChanged: () => { if (!$('phys').hidden && phy_S.tab === 'pick') phy_render(); if (math_bxDkSt && !math_bxDkLive()) math_bxDkClose(); }, boxDock: st => math_bxDkOpen(st), has: k => k in phy_ITEM, on: phy_on, toggle: phy_toggle, close: phy_close, open: phy_open, stop: phy_stopAll, parts: phy_motParts, state: phy_S };
 })();
 
 
@@ -8916,7 +8935,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-225530';
+const core_BUILD = '20261210-230844';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
