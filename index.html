@@ -321,6 +321,7 @@ html{touch-action:manipulation}
 #modal button{font:inherit;font-size:17px;min-height:52px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--tray2);color:var(--ink);cursor:pointer}
 #modal button.go{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
 .ink{width:min(90vw,450px);padding:6px 8px 4px;display:grid;gap:6px}
+#pv{contain:size}
 .ink canvas{width:100%;height:72px;background:#fff;border-radius:10px;border:1px solid var(--line);display:block}
 .ink label{display:flex;justify-content:space-between;font-size:17px;font-weight:700;margin-top:4px}
 .ink output{font-weight:400;color:var(--mute)}
@@ -591,7 +592,7 @@ input[type=range]:focus-visible{outline:3px solid var(--acc);outline-offset:2px;
 .ink.strip .ends{width:260px}
 .ink.strip details{display:flex;flex-direction:column;gap:4px}.ink.strip details>summary{display:none}
 .ink.strip .ptbtn{width:auto;margin-top:0}
-.ink.strip .csrow{display:flex;align-items:center;gap:8px}.ink.strip .csrow canvas{flex:1;min-width:200px;width:auto;height:48px}
+.ink.strip .csrow{display:flex;align-items:center;gap:8px}.ink.strip .csrow canvas{flex:1;min-width:260px;width:0;height:48px;contain:size}
 .ink.strip .mhead[hidden]{display:none}
 .ink.strip .sws .sw{width:42px;height:46px}
 .ink.strip .seg .b{height:42px;padding:0 11px;font-size:14px}
@@ -8834,7 +8835,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-211257';
+const core_BUILD = '20261210-214221';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
