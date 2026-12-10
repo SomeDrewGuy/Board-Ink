@@ -5946,9 +5946,13 @@ const OSK_L = {
   abc: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '-'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '↵'], ['⇧', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '?'], ['#+=', '←', ' ', '→', 'Done', '⌄']],
   sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['+', '−', '×', '÷', '=', '(', ')', '^', '_', '/'], ['√', '≤', '≥', '±', '≠', 'π', 'θ', '°', '%', '↵'], ['<', '>', '[', ']', ':', ';', '!', "'", '"', '|'], ['ABC', '←', ' ', '→', 'Done', '⌄']]
 };
+// math row (Drew): in a math or science tool's field the letters layer gets a row of math symbols right under the numbers,
+// so + − × ÷ = ^ √ are one tap away. Not in the text tool, the name picker, period names, tool search or the food web/DNA fields.
+const math_OSK_ROW = ['+', '−', '×', '÷', '/', '=', '^', '√', '(', ')', '.'];
+const math_oskOn = el => !!(el && el.closest('#phys,#eqPop,#plBar,#sciEd,#dtEd,#fbPanel,#lbPop,#lbBar,#lbPanel,#chem,#ptable,#math_bxDock') && !el.closest('[data-clsta],[data-bwnew],[data-bdin]'));
 const oskOk = el => el && !el.closest('#calc') && !el.readOnly && !el.disabled && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|number|)$/.test(el.getAttribute('type') || '')));
 function oskRender() {
-  const L = OSK_L[OSK.layer], up = OSK.shift;
+  const up = OSK.shift, L = OSK.layer === 'abc' && math_oskOn(OSK.t) ? [OSK_L.abc[0], math_OSK_ROW, ...OSK_L.abc.slice(1)] : OSK_L[OSK.layer];
   OSK.el.innerHTML = L.map(r => `<div class="osk-r">${r.map(k => `<button data-k="${esc(k)}" class="${k === ' ' ? 'sp' : k.length > 1 && !/^[a-z]$/.test(k) || /[⌫↵⇧←→⌄]/.test(k) ? 'fn' : ''}${k === 'Done' ? ' go' : ''}${k === '⇧' && up ? ' on' : ''}" aria-label="${{ ' ': 'Space', '⌫': 'Backspace', '↵': 'Enter', '⇧': 'Shift', '←': 'Left', '→': 'Right', '⌄': 'Hide keyboard' }[k] || k}">${k === ' ' ? 'space' : up && /^[a-z]$/.test(k) ? k.toUpperCase() : esc(k)}</button>`).join('')}</div>`).join('');
 }
 function oskPlace() { // dock at the top or bottom, whichever covers less of the field's panel; a typing popup moves clear of it
@@ -5976,7 +5980,7 @@ function oskKey(k) {
   if (k === 'Done') { if (t.tagName === 'TEXTAREA' ? oskSend(t, 'Enter', { ctrlKey: true }) : oskSend(t, 'Enter')) { if (document.activeElement !== t) oskHide(); return; } t.blur(); oskHide(); return; }
   let s = OSK.shift && /^[a-z]$/.test(k) ? k.toUpperCase() : k; if (OSK.shift && /^[a-z]$/.test(k)) { OSK.shift = false; oskRender(); }
   if (t.id === 'eqIn' && k === '√') return math_eqInsert('sqrt');
-  if (t.id === 'eqIn' && k === '−') s = '-';
+  if (k === '−' && (t.id === 'eqIn' || math_oskOn(t))) s = '-'; // the math tools' parsers all read a plain hyphen
   if (oskSend(t, s)) return; oskIns(t, s);
 }
 {
@@ -8912,7 +8916,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-224030';
+const core_BUILD = '20261210-225530';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
