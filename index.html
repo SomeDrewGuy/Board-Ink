@@ -3080,7 +3080,7 @@ function per_go(id) {
   const from = away.cur; if (per_same) S.cur = clamp(from, 0, S.pages.length - 1); else if (!L) S.cur = 0;
   S.dirty = true; syncTab(); showDoc();
   // Start on page 1 (Drew): offer a jump back to the page the last class was on.
-  if (!per_same && S.cur !== from && from < S.pages.length) { const g = $('perGo'); g.textContent = `Pick up where you left off: page ${from + 1}`; g.dataset.pg = from; g.hidden = false; }
+  if (!per_same && S.cur !== from && from < S.pages.length) { const g = $('perGo'); g.textContent = `Pick up where you left off: page ${from + 1}`; g.dataset.pg = from; g.hidden = false; clearTimeout(per_goT); per_goT = setTimeout(per_goHide, 5000); } // Drew: goes away by itself after 5 s
 }
 function per_render() {
   const el = $('perBar'); if (!el) return; const a = S.per && S.per.a;
@@ -3089,7 +3089,7 @@ function per_render() {
   const b = el.querySelector('[aria-pressed=true]'); if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   try { phy.perChanged(); } catch (_) { } // the name picker follows the period
 }
-let per_ed = null, per_tap = { id: null, t: 0 }, per_same = false;
+let per_ed = null, per_tap = { id: null, t: 0 }, per_same = false, per_goT = 0;
 try { per_same = localStorage.getItem('boardInk.perSame') === '1'; } catch (_) { }
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) $('perGo').addEventListener(ev, e => e.stopPropagation());
 $('perGo').onclick = () => { const i = +$('perGo').dataset.pg; per_goHide(); if (i >= 0 && i < S.pages.length) goPage(i); };
@@ -8675,7 +8675,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-011228';
+const core_BUILD = '20261210-012733';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
