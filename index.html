@@ -1095,6 +1095,7 @@ function syncBar() {
   $('pg').innerHTML = `${S.cur + 1}<small>of ${S.pages.length}</small>`;
 }
 function setTool(t) {
+  S.core_pl = 0;
   if (t !== S.tool) { sci_edClose(); sci_dtClose(); lpClose(); }
   if (t !== 'text') commitText(); if (t !== 'eq') math_closeEq(true); if (t !== 'select') clearSel();
   if (t === 'compass' && S.tool === 'compass') { S.comp = null; toast('Compass reset. Drag from the center to set the radius.'); }
@@ -1850,6 +1851,8 @@ function math_manipMove(x, y) {
 function math_manipEnd(A) {
   const p = page();
   if (A.k === 'mplace') {
+    if (core_plEnd()) return;
+    S.core_pl = 'pen';
     if (S.tool === 'rand') { commit(math_newRand(A.a[0], A.a[1])); return; }
     if (S.tool === 'fbar') {
       if (S.fb.n === 'wall') { const list = math_FB_NS.map((n, i) => ({ t: 'fbar', x: A.a[0], y: A.a[1] + i * math_FB_H, w: math_FB_W, h: math_FB_H, n, sh: '1'.repeat(n), lab: S.fb.lab })); for (const s of list) p.strokes.push(s); p.undo.push({ t: 'adds', list }); p.redo = []; S.dirty = true; drawInk(); syncBar(); hideHint(); return; }
@@ -2099,20 +2102,29 @@ function math_syncPlBar() {
   $('plClr').onclick = () => { const st = S.sel && S.sel.items[0]; if (st && st.t === 'plane') { S.plTap = null; math_setPlane(st, []); } };
   $('plUndo1').onclick = () => { const st = S.sel && S.sel.items[0]; if (st && st.t === 'plane' && (st.figs || []).length) math_setPlane(st, st.figs.slice(0, -1)); };
 }
-function shapeAt(x, y, lineOnly) { // topmost shape (not freehand ink) under a point
+function shapeAt(x, y) { // topmost object whose own lines (an axis, a curve, an edge) are under a point; inside it doesn't count
   const tol = 14 / S.v.s, p = page();
-  for (let i = p.strokes.length - 1; i >= 0; i--) { const st = p.strokes[i];
-    if (st.t === 'net') { if (lineOnly) continue; const b = bbOf(st); if (x > b[0] && x < b[2] && y > b[1] && y < b[3]) return st; continue; }
-    if (st.t === 'plane') { if (lineOnly ? hitStroke(st, x, y, tol) : (() => { const b = bbOf(st); return x > b[0] && x < b[2] && y > b[1] && y < b[3]; })()) return st; continue; }
-    if (st.t === 'solid') { if (lineOnly) { if (hitStroke(st, x, y, tol)) return st; continue; } const b = bbOf(st); if (x > b[0] - tol && x < b[2] + tol && y > b[1] - tol && y < b[3] + tol) return st; continue; }
-    if (st.t || !(st.sk || st.arc || st.kd)) continue;
-    if (hitStroke(st, x, y, tol)) return st;
-    if (lineOnly) continue;
-    if (st.arc && Math.hypot(x - st.arc[0], y - st.arc[1]) < st.arc[2]) return st;
-    if (st.kd === 'ellipse') { const g = ellGeo(st); if (((x - g.cx) / g.rx) ** 2 + ((y - g.cy) / g.ry) ** 2 < 1) return st; }
-    if (st.sk && st.sk.length >= 12) { const P = []; for (let k = 0; k < st.sk.length; k += 4) P.push([st.sk[k], st.sk[k + 1]]); if (inPoly(P, x, y)) return st; }
-  }
+  for (let i = p.strokes.length - 1; i >= 0; i--) if (core_lineHit(p.strokes[i], x, y, tol)) return p.strokes[i];
   return null;
+}
+function core_lineHit(st, x, y, R) { // is (x, y) on a line the object draws? (freehand ink never counts)
+  if (st.t === 'solid' || st.t === 'text' || st.t === 'eq' || (st.t === 'sci' && st.k === 'vec')) return hitStroke(st, x, y, R);
+  if (isParts(st)) {
+    const P = partsOf(st), sd = (a, b) => segDist(x, y, a[0], a[1], b[0], b[1]), pl = st.t === 'plane'; let n = 0;
+    for (const g of P.axes || []) { n++; if (segDist(x, y, g[0], g[1], g[2], g[3]) < R + 1) return true; }
+    for (const C of P.curves || []) { const q = C.pts || [], w = (C.w || 1) / 2, k = C.segs ? 2 : 1; n++; for (let i = 1; i < q.length; i += k) if (sd(q[i - 1], q[i]) < R + w) return true; }
+    if (!pl) for (const G of P.polys || []) { const q = G.pts || []; n++; for (let i = 0; i < q.length; i++) if (sd(q[i], q[(i + 1) % q.length]) < R) return true; for (const g of G.sg || []) if (segDist(x, y, g[0], g[1], g[2], g[3]) < R + (g[4] || 1) / 2) return true; }
+    for (const d of P.dots || []) { n++; if (Math.hypot(x - d.x, y - d.y) < R + (d.r || 1)) return true; }
+    return !n && hitStroke(st, x, y, R); // only words, no lines: the words are what you tap
+  }
+  if (st.t || !(st.sk || st.arc || st.kd)) return false;
+  return hitStroke(st.f ? { ...st, f: null } : st, x, y, R); // a filled shape: its outline, not its fill
+}
+function core_plEnd() { // a placed object was let go of: go back to the tool it came from (the pen after placing)
+  const t = S.core_pl; if (!t) return false; S.core_pl = 0; setTool(t); return true;
+}
+function core_placed(items) { // a tool or kit just put something on the page: show it selected, and go back to the pen once it's let go
+  setTool('select'); S.sel = { items }; S.core_pl = 'pen';
 }
 function setLb(st, lb) {
   const p = page(), j = p.strokes.indexOf(st); if (j < 0) return st; let n = { ...st, lb }; delete n._bb;
@@ -2798,8 +2810,8 @@ stage.addEventListener('pointerdown', e => {
     if (act.k === 'pan' || ((act.k === 'ink' || act.k === 'shape') && performance.now() - (act.t0 || 0) < 400)) { startTwo('view', act.id, e.pointerId); return; }
     return;
   }
-  if (tedSt) { commitText(); return; }
-  if (math_eqSt) { math_closeEq(true); return; }
+  if (tedSt) { commitText(); if (S.tool === 'text') setTool('pen'); return; }
+  if (math_eqSt) { math_closeEq(true); if (S.tool === 'eq') setTool('pen'); return; }
   const [x, y] = toPage(e.clientX, e.clientY);
   if (e.pointerType === 'mouse' && e.button !== 0) { act = { k: 'pan', id: e.pointerId, last: [e.clientX, e.clientY] }; return; }
   const drawTool = S.tool === 'pen' || S.tool === 'hi';
@@ -2814,11 +2826,11 @@ stage.addEventListener('pointerdown', e => {
   }
   if (!h && S.tool !== 'eraser' && S.tool !== 'text') { // double-tap a shape with any tool: select it again, with its handles and side labels
     const now = performance.now(), L = S.lastShapeTap, p = page();
-    const inky = S.tool === 'pen' || S.tool === 'hi'; // while writing, only a true double-tap on the shape's own line counts (so a quick ":" never grabs a shape)
-    if (L && now - L.t < 420 && Math.hypot(e.clientX - L.cx, e.clientY - L.cy) < (inky ? 14 : 30)) { const st = shapeAt(x, y, inky);
+    const inky = S.tool === 'pen' || S.tool === 'hi'; // only a double-tap on the object's own line counts (never inside it), and while writing the taps must be close (so a quick ":" never grabs it)
+    if (L && now - L.t < 420 && Math.hypot(e.clientX - L.cx, e.clientY - L.cy) < (inky ? 14 : 30)) { const st = shapeAt(x, y);
       if (st) { S.lastShapeTap = null;
         dropTapInk(L.n, st);
-        act = null; setTool('select'); S.sel = { items: [st] }; drawInk(); drawLive(); drawTools(); syncBar(); return; } }
+        act = null; const back = S.tool; setTool('select'); S.sel = { items: [st] }; S.core_pl = back === 'select' ? 0 : back; drawInk(); drawLive(); drawTools(); syncBar(); return; } }
     S.lastShapeTap = { t: now, cx: e.clientX, cy: e.clientY, n: p.strokes.length };
   }
   if (fingerPans(e) && (!h || h.type === 'snap')) { act = { k: 'pan', id: e.pointerId, last: [e.clientX, e.clientY] }; return; }
@@ -2829,8 +2841,8 @@ stage.addEventListener('pointerdown', e => {
     case 'eraser': act = { k: 'erase', id: e.pointerId, del: [], at: [x, y] }; eraseAt(x, y); live(); break;
     case 'plane': act = { k: 'plane', id: e.pointerId, a: [x, y], st: makePlane([x, y], null) }; live(); break;
     case 'shape': if (S.sel && S.sel.items.length === 1 && (S.sel.items[0].t === 'solid' || canLb(S.sel.items[0]))) { const sl = S.sel.items[0], b = selBox(false), h = selHandles(b); const ek = sl.t !== 'solid' ? nearEdge(sl, x, y) : null; if (!cornerAt(sl, x, y, 16) && [h.rs, h.del, h.col, ...(h.rot || [])].some(g => Math.hypot(x - g[0], y - g[1]) < h.hr * 1.15) || (sl.t === 'solid' && (nearEdge(sl, x, y) != null || (x > b[0] && x < b[2] && y > b[1] && y < b[3])))) { selectDown(e, x, y); toolsSoon(); live(); break; }
-        if (ek != null) { act = { k: 'shape', id: e.pointerId, a: [x, y], bs: [x, y], st: null, t0: performance.now(), sn: newSnap(), lbTap: { st: sl, k: ek } }; break; } clearSel(); }
-      act = { k: 'shape', id: e.pointerId, a: [x, y], bs: [x, y], st: null, t0: performance.now(), sn: newSnap() }; break;
+        if (ek != null) { act = { k: 'shape', id: e.pointerId, a: [x, y], bs: [x, y], st: null, t0: performance.now(), sn: newSnap(), lbTap: { st: sl, k: ek } }; break; } S.sel = null; S.selHiding = false; drawTools(); }
+      act = { k: 'shape', id: e.pointerId, a: [x, y], bs: [x, y], st: null, t0: performance.now(), sn: newSnap(), toPen: !!S.core_pl }; break;
     case 'compass': compassDown(e, x, y); toolsSoon(); break;
     case 'hand': act = { k: 'pan', id: e.pointerId, last: [e.clientX, e.clientY] }; break;
     case 'select': selectDown(e, x, y); toolsSoon(); live(); break;
@@ -2897,7 +2909,7 @@ function endPointer(e) {
   const A = act; act = null;
   if (A.k === 'ink') { A.pred = []; const st = inkStroke(A, false); if (st) commit(st); }
   else if (A.k === 'erase') { if (A.del.length) { const p = page(); p.undo.push({ t: 'del', list: A.del }); p.redo = []; S.dirty = true; syncBar(); } }
-  else if (A.k === 'plane' || A.k === 'nline') { commit(A.st); setTool('pen'); }
+  else if (A.k === 'plane' || A.k === 'nline') { commit(A.st); core_placed([A.st]); drawTools(); syncBar(); }
   else if (A.k === 'mdrag' || A.k === 'mplace') math_manipEnd(A);
   else if (A.k === 'sci') sci_end(A);
   else if (A.k === 'lasso') finishLasso(A);
@@ -2905,7 +2917,7 @@ function endPointer(e) {
   else if (A.k === 'selmove' || A.k === 'selscale') commitXf(A);
   else if (A.k === 'tumble' || A.k === 'spin') { S.selHiding = false; if (A.tmp && A.tmp !== A.st) { const p = page(), j = p.strokes.indexOf(A.st); if (j >= 0) { p.strokes[j] = A.tmp; p.undo.push({ t: 'rep', olds: [A.st], news: [A.tmp] }); p.redo = []; S.dirty = true; S.sel = { items: [A.tmp] }; } } drawInk(); drawTools(); syncBar(); }
   else if (A.k === 'shape' && A.lbTap && !(A.st && Math.hypot(A.bs[0] - A.a[0], A.bs[1] - A.a[1]) * S.v.s > 6)) openLb(A.lbTap.st, A.lbTap.k);
-  else if (A.k === 'shape') { if (A.st && Math.hypot(A.bs[0] - A.a[0], A.bs[1] - A.a[1]) * S.v.s > 4) { commit(A.st); if (A.st.t !== 'solid' && canLb(A.st)) { S.sel = { items: [A.st] }; drawTools(); } if (A.st.t === 'solid') { S.sel = { items: [A.st] }; drawTools(); if (!S.turnTip) { S.turnTip = 1; toast('Drag the X, Y or Z handle left/right to turn it about that axis.'); } } } }
+  else if (A.k === 'shape') { if (A.st && Math.hypot(A.bs[0] - A.a[0], A.bs[1] - A.a[1]) * S.v.s > 4) { commit(A.st); S.core_pl = 'pen'; if (A.st.t !== 'solid' && canLb(A.st)) { S.sel = { items: [A.st] }; drawTools(); } if (A.st.t === 'solid') { S.sel = { items: [A.st] }; drawTools(); if (!S.turnTip) { S.turnTip = 1; toast('Drag the X, Y or Z handle left/right to turn it about that axis.'); } } } else if (A.toPen) { S.core_pl = 'pen'; core_plEnd(); } }
   else if (A.k === 'csweep') { if (A.st && Math.abs(A.sum) > 0.02) commit(A.st); }
   else if (A.k === 'cradius' && S.comp && S.comp.r < 0.15 * CM) S.comp = null;
   if (A.k === 'cradius' || A.k === 'cmove') { S.snapMark = null; toolsSoon(); }
@@ -2989,7 +3001,7 @@ function makeNet(sol) {
   delete st._pp; st.u = 0;
   let x = sb[2] + 24 + w / 2, y = (sb[1] + sb[3]) / 2; if (x + w / 2 > p.w - 6) { x = (sb[0] + sb[2]) / 2; y = sb[3] + 24 + h / 2; }
   st.x = clamp(x, w / 2 + 6, Math.max(w / 2 + 6, p.w - w / 2 - 6)); st.y = clamp(y, h / 2 + 6, Math.max(h / 2 + 6, p.h - h / 2 - 6));
-  commit(st); S.sel = { items: [st] }; setTool('select'); S.sel = { items: [st] }; drawTools(); syncBar(); netAnim(st, 1);
+  commit(st); core_placed([st]); drawTools(); syncBar(); netAnim(st, 1);
 }
 function syncNetBar() {
   const bar = $('netBar'), st = S.sel && S.sel.items.length === 1 ? S.sel.items[0] : null;
@@ -3472,7 +3484,7 @@ async function save() {
 
 /* ---------- keyboard ---------- */
 /* ---------- selection (lasso) ---------- */
-function clearSel() { if (S.sel) { S.sel = null; S.selHiding = false; drawTools(); } }
+function clearSel() { if (S.sel) { S.sel = null; S.selHiding = false; drawTools(); core_plEnd(); } }
 const selM = A => A.k === 'selmove' ? { o: [0, 0], k: 1, d: A.d } : { o: A.o, k: A.sc, d: [0, 0] };
 function selBox(withAct) {
   let b = [1e9, 1e9, -1e9, -1e9];
@@ -3532,7 +3544,7 @@ function selectDown(e, x, y) {
     if (Math.hypot(x - h.rs[0], y - h.rs[1]) < h.hr) { act = { k: 'selscale', id: e.pointerId, o: [b[0], b[1]], base: Math.max(1e-6, (h.rs[0] - b[0]) + (h.rs[1] - b[1])), sc: 1 }; S.selHiding = true; drawInk(); return; }
     const ek = S.sel.items.length === 1 ? nearEdge(S.sel.items[0], x, y) : null;
     if (ek != null || (x > b[0] - h.pad && x < b[2] + h.pad && y > b[1] - h.pad && y < b[3] + h.pad)) { act = { k: 'selmove', id: e.pointerId, start: [x, y], d: [0, 0], edge: ek }; S.selHiding = true; drawInk(); return; }
-    clearSel();
+    const back = S.core_pl; clearSel(); if (back) return;
   }
   act = { k: 'lasso', id: e.pointerId, pts: [[x, y]] };
 }
@@ -3560,7 +3572,7 @@ function deleteSel() {
   if (!S.sel) return; const p = page(), idx = S.sel.items.map(st => p.strokes.indexOf(st)).filter(i => i >= 0).sort((a, b) => b - a), list = [];
   for (const i of idx) { list.push({ st: p.strokes[i], i }); p.strokes.splice(i, 1); }
   if (list.length) { p.undo.push({ t: 'del', list }); p.redo = []; S.dirty = true; }
-  S.sel = null; S.selHiding = false; drawInk(); drawTools(); syncBar();
+  S.sel = null; S.selHiding = false; drawInk(); drawTools(); syncBar(); core_plEnd();
 }
 
 /* ---------- text boxes ---------- */
@@ -3642,12 +3654,12 @@ function math_eqDown(x, y) {
   math_openEq(x, y, null);
 }
 math_eqIn.addEventListener('input', () => { math_eqPreview(); live(); });
-math_eqIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); math_closeEq(true); } else if (e.key === 'Escape') { e.preventDefault(); math_closeEq(false); } });
+math_eqIn.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); math_closeEq(true); if (S.tool === 'eq') setTool('pen'); } else if (e.key === 'Escape') { e.preventDefault(); math_closeEq(false); } });
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) math_eqPop.addEventListener(ev, e => e.stopPropagation());
 math_eqPop.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
 math_eqPop.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.id === 'eqOk') return math_closeEq(true);
+  if (b.id === 'eqOk') { math_closeEq(true); if (S.tool === 'eq') setTool('pen'); return; }
   if (b.id === 'eqX') return math_closeEq(false);
   if (b.dataset.eqk) return math_eqInsert(b.dataset.eqk);
   if (b.dataset.eqz) { math_eqSize = +b.dataset.eqz; if (math_eqSt) math_eqSt.size = math_EQ_SZ[math_eqSize][1]; try { localStorage.setItem('boardInk.eqz', math_eqSize); } catch (_) { } math_eqSizeRow(); math_placeEq(); drawLive(); math_eqIn.focus(); }
@@ -4450,8 +4462,8 @@ function math_setCalcMode(m) {
     const c = toPage(rect.left + W / 2, rect.top + H / 2), x = clamp(c[0] - cell * nx / 2, 8, Math.max(8, pg.w - cell * nx - 8)), y = clamp(c[1] - cell * ny / 2, 8, Math.max(8, pg.h - cell * ny - 8));
     const st = { t: 'plane', x, y, cell, xr, yr, u, grid: true, nums: true, c: '#1a1a1a', a: 1, shp, axl: math_CL.mode === 'cx' ? ['Re', 'Im'] : null };
     commit(st); math_CL.play = null; if (!$('calc').hidden) toggleOverlay('calc');
-    setTool('select'); S.sel = { items: [st] }; drawTools();
-    toast('Graph is on the page. Drag it to move, or the corner handles to resize.');
+    core_placed([st]); drawTools();
+    toast('Graph is on the page. Drag it to move, or the corner handles to resize. Tap off it to go back to the pen.');
   };
 }
 // Cut a polyline to a rectangle (Liang–Barsky on each piece).
@@ -4498,7 +4510,7 @@ addEventListener('keydown', e => {
   else if (k === 'arrowup' || k === 'pageup') { e.preventDefault(); scrollStep(-1); }
   else if (k === 'arrowright') goPage(S.cur + 1);
   else if (k === 'arrowleft') goPage(S.cur - 1);
-  else if (k === 'escape') closePop();
+  else if (k === 'escape') { closePop(); if (S.core_pl && S.sel) clearSel(); }
   else if (k === '+' || k === '=') zoomBy(1.25);
   else if (k === '-' || k === '_') zoomBy(0.8);
   else if (k === '0') fitView('page');
@@ -4846,10 +4858,12 @@ function sci_move(x, y) {
 function sci_rep(old, n) { const p = page(), j = p.strokes.indexOf(old); if (j < 0) return; p.strokes[j] = n; p.undo.push({ t: 'rep', olds: [old], news: [n] }); p.redo = []; S.dirty = true; drawInk(); syncBar(); }
 function sci_end(A) {
   const H = A.H;
-  if (A.tmp) { if (A.st) { sci_rep(A.st, A.tmp); if (A.tmp.k === 'fbd' && (A.re || H.part === 'force' || H.part === 'add')) { const fi = H.part === 'force' || H.part === 'add' ? H.i : A.re.fi; sci_openSciEd(A.tmp, fi); if (A.re && A.re.fld && fi === A.re.fi) { sci_ED.fld = A.re.fld; sci_renderSciEd(); } } } else if (A.tmp.m > 0) commit(A.tmp); else drawInk(); return; }
+  if (A.tmp) { if (A.st) { sci_rep(A.st, A.tmp); if (A.tmp.k === 'fbd' && (A.re || H.part === 'force' || H.part === 'add')) { const fi = H.part === 'force' || H.part === 'add' ? H.i : A.re.fi; sci_openSciEd(A.tmp, fi); if (A.re && A.re.fld && fi === A.re.fi) { sci_ED.fld = A.re.fld; sci_renderSciEd(); } } } else if (A.tmp.m > 0) { commit(A.tmp); S.core_pl = 'pen'; } else drawInk(); return; }
   if (A.moved) { drawInk(); return; }
+  if (!H && core_plEnd()) return;
   if (H) { if (H.st.k === 'dtab' || H.st.k === 'dgr') { sci_openDt(H.st.k === 'dtab' ? H.st : (page().strokes.find(q => q.k === 'dtab' && q.id === H.st.tid) || null), H.st); return; } sci_openSciEd(H.st, H.part === 'force' ? H.i : null); return; }
   const [x, y] = A.a;
+  if (S.tool !== 'vec') S.core_pl = 'pen';
   if (S.tool === 'lab') commit(sci_newLab(x, y));
   else if (S.tool === 'fbd') commit(sci_newFbd(x, y));
   else if (S.tool === 'dtab') { const st = sci_newDtab(x, y); commit(st); sci_openDt(st); }
@@ -4954,13 +4968,13 @@ function chem_ptCard() {
 }
 function chem_ptStamp(z) {
   const m = viewMid(), pg = page(), s = 72, k = chem_PTV.n++ % 6, x = clamp(m[0] - s / 2 + (k % 3) * 18, 4, Math.max(4, pg.w - s - 4)), y = clamp(m[1] - s * 0.6 + k * 14, 4, Math.max(4, pg.h - s * 1.2 - 4));
-  const st = { t: 'sci', k: 'el', z, x, y, s }; commit(st); if (!$('ptable').hidden) toggleOverlay('ptable'); setTool('select'); S.sel = { items: [st] }; drawTools();
+  const st = { t: 'sci', k: 'el', z, x, y, s }; commit(st); if (!$('ptable').hidden) toggleOverlay('ptable'); core_placed([st]); drawTools();
   toast(`${chem_ELS[z - 1].name} is on the page. Drag it where you want it, or use the corner handle to resize.`);
 }
 function chem_ptStampAll() {
   const pg = page(), m = viewMid(), s = Math.min(pg.w * 0.6 / 18.6, 60), w = 18 * s, h = s * 1.15 * 9.5;
   const st = { t: 'sci', k: 'ptab', s, x: clamp(m[0] - w / 2, s * 0.6, Math.max(s * 0.6, pg.w - w - 4)), y: clamp(m[1] - h / 2, s * 0.6, Math.max(s * 0.6, pg.h - h - 4)) };
-  commit(st); if (!$('ptable').hidden) toggleOverlay('ptable'); setTool('select'); S.sel = { items: [st] }; drawTools(); toast('The periodic table is on the page. Drag it to move, or the corner handle to resize.');
+  commit(st); if (!$('ptable').hidden) toggleOverlay('ptable'); core_placed([st]); drawTools(); toast('The periodic table is on the page. Drag it to move, or the corner handle to resize.');
 }
 function chem_fitPt() {
   const el = $('ptable'); if (el.hidden || !W || !H) return; el.style.setProperty('--k', 1);
@@ -5472,7 +5486,7 @@ function chem_put(st, msg) {
   delete st._pp; delete st._bb; const pg = page(), b = partsOf(st).bb, m = viewMid(), w = b[2] - b[0], h = b[3] - b[1], maxW = pg.w * 0.55, k = Math.min(1, maxW / w, pg.h * 0.5 / h);
   let n = k < 1 ? sci_scale({ ...st }, st, k) : st; if (k < 1) { n.x = st.x * k; n.y = st.y * k; } delete n._pp; delete n._bb;
   const b2 = partsOf(n).bb; n.x += m[0] - (b2[0] + b2[2]) / 2; n.y += m[1] - (b2[1] + b2[3]) / 2; delete n._pp; delete n._bb;
-  commit(n); $('chem').hidden = true; if (!$('ptable').hidden) toggleOverlay('ptable'); chem_end(); setTool('select'); S.sel = { items: [n] }; drawInk(); drawTools(); syncBar(); toast(msg || 'It\'s on the page. Drag it to move, or the corner handle to resize.');
+  commit(n); $('chem').hidden = true; if (!$('ptable').hidden) toggleOverlay('ptable'); chem_end(); core_placed([n]); drawInk(); drawTools(); syncBar(); toast(msg || 'It\'s on the page. Drag it to move, or the corner handle to resize.');
 }
 // The formula keypad: elements, digits and brackets, so no on-screen keyboard is needed
 function chem_keys(extra = []) {
@@ -5510,7 +5524,7 @@ chem_TAB_UI.ch_atom = {
     else if (d.chput) { const a = this.st(), b = this.lw(); if (chem_CHM.view === 'lewis') return chem_put(b), true; if (chem_CHM.view === 'bohr') return chem_put(a), true;
       // both: Lewis to the right of the Bohr model, as one placement (two objects, both selected)
       const pa = partsOf(a).bb; b.x = pa[2] + 70; b.y = 0; const m = viewMid(); for (const o of [a, b]) { o.x += m[0] - pa[2] / 2 - 35; o.y += m[1]; delete o._pp; delete o._bb; }
-      commit(a); commit(b); $('chem').hidden = true; if (!$('ptable').hidden) toggleOverlay('ptable'); setTool('select'); S.sel = { items: [a, b] }; drawInk(); drawTools(); syncBar(); toast('On the page. Drag to move, or the corner handle to resize.'); return true; }
+      commit(a); commit(b); $('chem').hidden = true; if (!$('ptable').hidden) toggleOverlay('ptable'); core_placed([a, b]); drawInk(); drawTools(); syncBar(); toast('On the page. Drag to move, or the corner handle to resize.'); return true; }
     else return false; return true; }
 };
 
@@ -6203,7 +6217,7 @@ function phy_put(st, msg) {
   delete st._pp; delete st._bb; const pg = page(), m = viewMid(), b = partsOf(st).bb, k = Math.min(1, pg.w * 0.6 / (b[2] - b[0]), pg.h * 0.62 / (b[3] - b[1]));
   let n = st; if (k < 1) { n = sci_scale({ ...st }, st, k); n.x = st.x * k; n.y = st.y * k; } delete n._pp; delete n._bb;
   const b2 = partsOf(n).bb; n.x += m[0] - (b2[0] + b2[2]) / 2; n.y += m[1] - (b2[1] + b2[3]) / 2; delete n._pp; delete n._bb;
-  commit(n); phy_stopAll(); phy_close(); setTool('select'); S.sel = { items: [n] }; drawInk(); drawTools(); syncBar(); toast(msg || 'It\'s on the page. Drag it to move, or the corner handle to resize.');
+  commit(n); phy_stopAll(); phy_close(); core_placed([n]); drawInk(); drawTools(); syncBar(); toast(msg || 'It\'s on the page. Drag it to move, or the corner handle to resize.');
 }
 
 /* ---- motion graphs: panel ---- */
@@ -7137,7 +7151,7 @@ function phy_inFbds() { // matching free-body diagrams as real page objects
   else L = [mk(C.MA > 1 ? 'load + block' : 'load', [{ a: 90 * D, m: C.Weff, n: C.MA > 1 ? 'F_ropes' : 'F_T' }, { a: -90 * D, m: C.Weff, n: 'F_g' }])];
   const big = Math.max(...L.flatMap(q => q.f.map(F => F.m))), per = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000].find(p => big / p <= 1.4) || 2000;
   const mid = viewMid(), gap = 2 * INCH * 1.4 + 70, out = L.map((q, i) => ({ t: 'sci', k: 'fbd', x: mid[0] + (i - (L.length - 1) / 2) * gap, y: mid[1], b: 54, s: INCH / per, per, u: 'N', sh: 'mag', ang: S.sci.ang, f: q.f, net: true, lab: q.lab, w: 2.4, fs: 14, c: sci_INK }));
-  out.forEach(commit); phy_stopAll(); phy_close(); setTool('select'); S.sel = { items: out }; drawInk(); drawTools(); syncBar();
+  out.forEach(commit); phy_stopAll(); phy_close(); core_placed(out); drawInk(); drawTools(); syncBar();
   toast(out.length > 1 ? `${out.length} free-body diagrams are on the page. Tap one with the Free-body tool to edit it.` : 'The free-body diagram is on the page. Tap it with the Free-body tool to edit it.');
 }
 function phy_inSt(cv) { return { t: 'sci', k: 'inc', ...phy_IN.st, tt: phy_IN.t, x: 6, y: 4, w: cv.clientWidth - 12, h: cv.clientHeight - 8, fs: 15 }; }
@@ -8768,7 +8782,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-202538';
+const core_BUILD = '20261210-205727';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
