@@ -49,6 +49,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--desk);color:var(
 @media (max-width:900px){#perBar button{min-width:34px;padding:0 6px;font-size:14px}#tabs .tn{max-width:130px}}
 #perEd[hidden]{display:none}
 #core_upd{position:absolute;left:16px;bottom:16px;z-index:30;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:999px;background:rgba(18,20,23,.88);color:#fff;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25);touch-action:manipulation;max-width:calc(100% - 32px)}#core_upd[hidden]{display:none}
+#core_move{position:absolute;left:16px;bottom:72px;z-index:30;display:flex;align-items:center;gap:4px;padding:6px 4px 6px 16px;border-radius:22px;background:rgba(18,20,23,.9);color:#fff;font-size:15px;line-height:1.3;box-shadow:0 4px 14px rgba(0,0,0,.25);touch-action:manipulation;max-width:min(560px,calc(100% - 32px))}#core_move[hidden]{display:none}
+#core_moveGo{flex:none;background:var(--acc);color:#fff;font-weight:700;padding:8px 14px;margin-left:8px;border-radius:999px;text-decoration:none;white-space:nowrap}
+#core_moveX{flex:none;font:inherit;border:0;cursor:pointer;background:transparent;color:#fff;font-size:20px;line-height:1;padding:6px 10px}
 #core_upd button{font:inherit;border:0;border-radius:999px;cursor:pointer;touch-action:manipulation}
 #core_updGo{background:var(--acc);color:#fff;font-weight:700;padding:8px 14px;margin-left:6px}
 #core_updX{background:transparent;color:#fff;font-size:20px;line-height:1;padding:6px 10px}
@@ -660,6 +663,7 @@ input[type=range]:focus-visible{outline:3px solid var(--acc);outline-offset:2px;
     <canvas id="cLive"></canvas>
     <canvas id="cFx"></canvas>
     <button id="perGo" hidden></button>
+    <div id="core_move" hidden role="status"><span>On iPad, writing here is wiped when the app closes. Open Board Ink’s own address and add that to your Home Screen: <b>somedrewguy.github.io/Board-Ink</b></span><a id="core_moveGo" href="https://somedrewguy.github.io/Board-Ink/" target="_blank" rel="noopener">Open it</a><button id="core_moveX" aria-label="Not now">×</button></div>
     <div id="core_upd" hidden role="status"><span>New version of Board Ink</span><button id="core_updGo">Update</button><button id="core_updX" aria-label="Not now">×</button></div>
     <textarea id="ted" hidden spellcheck="false" aria-label="Type text"></textarea>
     <div id="plBar" hidden>
@@ -8671,7 +8675,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-010343';
+const core_BUILD = '20261210-011228';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
@@ -8708,6 +8712,10 @@ async function core_updGo() {
 }
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) $('core_upd').addEventListener(ev, e => e.stopPropagation()); // taps here never write on the page
 $('core_updGo').onclick = core_updGo;
+// On the Claude link an iPad can't keep anything (Safari wipes embedded pages' storage when the app closes): point to the own address.
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) $('core_move').addEventListener(ev, e => e.stopPropagation());
+$('core_moveX').onclick = () => { $('core_move').hidden = true; };
+if (core_verOf(location.pathname) && core_ios) setTimeout(() => { $('core_move').hidden = false; }, 2500);
 $('core_updX').onclick = () => { $('core_upd').hidden = true; core_updSnooze = Date.now() + 2 * 3600e3; }; // Not now: ask again in 2 hours
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') core_updCheck(true); });
 addEventListener('pageshow', e => { if (e.persisted) core_updCheck(true); });
