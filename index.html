@@ -112,6 +112,8 @@ html{touch-action:manipulation}
 .sw{width:42px;height:64px;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;border-radius:12px;touch-action:manipulation;padding:0}
 .sw i{width:32px;height:32px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
 .sw[aria-pressed=true] i{box-shadow:0 0 0 3px var(--tray),0 0 0 6px var(--ink)}
+.col_more i{background:conic-gradient(#e5484d,#ff9a1f,#ffd400,#2f9e44,#0a7cff,#7b3fc4,#e5484d);position:relative}.col_more i::after{content:'+';position:absolute;inset:6px;border-radius:50%;background:var(--tray);color:var(--ink);font:700 18px/20px system-ui,sans-serif;text-align:center}
+.col_grid{flex-basis:100%;display:grid;grid-template-columns:repeat(6,46px);gap:2px;padding-top:2px}.col_grid[hidden]{display:none}.ink.strip .col_grid{grid-template-columns:repeat(12,42px)}
 .sz i{width:var(--d);height:var(--d);background:var(--ink);box-shadow:none}
 .sz[aria-pressed=true]{background:var(--tray2)}
 .sz[aria-pressed=true] i{box-shadow:none}
@@ -986,19 +988,103 @@ function layoutBar() {
   for (const [k] of ITEMS) if (!onBar.has(k)) { const b = barBtn(k); b.hidden = true; g.appendChild(b); } else barBtn(k).hidden = false;
   g.appendChild(more); try { localStorage.setItem('boardInk.bar', JSON.stringify(barOrder)); } catch (_) { } syncBar(); }
 const NAMES = ['Black', 'Blue', 'Red', 'Green', 'Orange', 'Purple', 'Yellow', 'White'];
-const swHTML = () => COLORS.filter(c => S.tool !== 'hi' || c !== '#ffffff').map(c => `<button class="sw" data-c="${c}" aria-pressed="${c === (S.tool === 'hi' ? S.col.hi : S.col.pen)}" title="${NAMES[COLORS.indexOf(c)]}" aria-label="${NAMES[COLORS.indexOf(c)]}" style="--c:${c}"><i></i></button>`).join('') +
-  (FX && S.tool !== 'hi' ? `<button class="sw fest" data-c="festive:${FX.id}" aria-pressed="${S.col.pen === 'festive:' + FX.id}" title="${FX.n} ink: a new color each time you lift the pen (${FX.when})" aria-label="${FX.n} ink" style="--c:conic-gradient(${FX.c.concat(FX.c[0]).join(',')})"><i></i></button>` : '');
 const szHTML = () => SIZES.map((s, i) => `<button class="sw sz" data-s="${i}" aria-pressed="${i === S.size}" title="${['Thin', 'Medium', 'Thick'][i]}" aria-label="${['Thin', 'Medium', 'Thick'][i]}" style="--d:${[7, 12, 19][i]}px"><i></i></button>`).join('');
 const fxBg = c => isFx(c) ? `conic-gradient(${palOf(c).concat(palOf(c)[0]).join(',')})` : c;
+
+/* ---------- colors (Drew, Dec 10): the pen's color is only the pen's ----------
+   Pen and highlighter each keep their own color. Shapes, graphs, number lines, text, equations, compass arcs,
+   vectors and free-body diagrams each keep their own color too, black until changed in that tool's panel.
+   Anything already on the page: select it and tap the rainbow dot. Saved in localStorage boardInk.col. */
+const col_DEF = '#1a1a1a';
+const col_HI = [['#ffd400', 'Yellow'], ['#7ee04f', 'Green'], ['#ff6fb5', 'Pink'], ['#4fb8ff', 'Blue'], ['#ff9a1f', 'Orange'], ['#b07cff', 'Purple']];
+const col_MORE = [['#0b1f5c', 'Navy'], ['#0f5132', 'Forest green'], ['#7a1020', 'Maroon'], ['#5c3a1e', 'Brown'], ['#4a4f57', 'Dark gray'], ['#0f766e', 'Teal'],
+  ['#3b9bea', 'Sky blue'], ['#62b33a', 'Lime green'], ['#e84a8a', 'Pink'], ['#b8860b', 'Gold'], ['#8a9099', 'Gray'], ['#16b3c9', 'Turquoise'],
+  ['#4338ca', 'Indigo'], ['#c2189b', 'Magenta'], ['#ff6f61', 'Coral'], ['#ffb000', 'Amber'], ['#708238', 'Olive'], ['#a0522d', 'Rust'],
+  ['#9fd3ff', 'Light blue'], ['#b6f0a0', 'Light green'], ['#ffb3d1', 'Light pink'], ['#ffd8a8', 'Peach'], ['#d8c8ff', 'Lavender'], ['#c9ced6', 'Light gray']];
+const col_BLK = new Set(['#16181b', '#1a1a1a', '#000', '#000000', '#111', '#111111', '#222', '#222222']);
+const col_S = { t: {}, cus: [] };
+const col_ok = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+try {
+  const v = JSON.parse(localStorage.getItem('boardInk.col') || 'null');
+  if (v && typeof v === 'object') {
+    if (col_ok(v.pen) || (FX && v.pen === 'festive:' + FX.id)) S.col.pen = v.pen;
+    if (col_ok(v.hi)) S.col.hi = v.hi;
+    if (v.t && typeof v.t === 'object') for (const k of Object.keys(v.t)) if (col_ok(v.t[k])) col_S.t[k] = v.t[k];
+    if (Array.isArray(v.cus)) col_S.cus = v.cus.filter(col_ok).slice(0, 4);
+  }
+} catch (_) { }
+const col_save = () => { try { localStorage.setItem('boardInk.col', JSON.stringify({ pen: S.col.pen, hi: S.col.hi, t: col_S.t, cus: col_S.cus })); } catch (_) { } };
+const col_of = k => col_S.t[k] || col_DEF;
+const col_base = f => f === 'hi' ? col_HI : COLORS.map((c, i) => [c, NAMES[i]]);
+const col_name = c => (COLORS.includes(c) ? NAMES[COLORS.indexOf(c)] : (col_HI.concat(col_MORE).find(q => q[0] === c) || [, 'Your color'])[1]);
+function col_cur(f) {
+  if (f === 'pen') return S.col.pen; if (f === 'hi') return S.col.hi;
+  if (f === 'sel') { const st = S.sel && S.sel.items[0]; return st ? (st.rc || (typeof st.c === 'string' ? st.c : col_DEF)) : col_DEF; }
+  return col_of(f);
+}
+const col_sw = (c, cur, n) => `<button class="sw" data-cv="${c}" aria-pressed="${c === cur}" title="${n || col_name(c)}" aria-label="${n || col_name(c)}" style="--c:${c}"><i></i></button>`;
+// One color row: the usual swatches, your recent picks, festive ink (pen only), and "More colors" that opens a bigger grid.
+function col_row(f, open) {
+  const cur = col_cur(f), base = col_base(f), has = c => base.some(q => q[0] === c);
+  const extra = col_S.cus.filter(c => !has(c)); if (col_ok(cur) && !has(cur) && !extra.includes(cur)) extra.unshift(cur);
+  const fest = f === 'pen' && FX ? `<button class="sw fest" data-cv="festive:${FX.id}" aria-pressed="${S.col.pen === 'festive:' + FX.id}" title="${FX.n} ink: a new color each time you lift the pen (${FX.when})" aria-label="${FX.n} ink" style="--c:conic-gradient(${FX.c.concat(FX.c[0]).join(',')})"><i></i></button>` : '';
+  return `<div class="sws col_box" data-cfor="${f}">${base.map(q => col_sw(q[0], cur, q[1])).join('')}${extra.slice(0, 4).map(c => col_sw(c, cur)).join('')}${fest}<button class="sw col_more" data-cmore="1" aria-expanded="${!!open}" title="More colors" aria-label="More colors"><i></i></button>`
+    + `<div class="col_grid" ${open ? '' : 'hidden'}>${col_MORE.map(q => col_sw(q[0], cur, q[1])).join('')}</div></div>`;
+}
+function col_mark() { pop.querySelectorAll('[data-cfor]').forEach(box => { const cur = col_cur(box.dataset.cfor); box.querySelectorAll('[data-cv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === cur)); }); }
+// A click on a swatch or "More colors" anywhere in a panel. Returns true when it handled it.
+function col_click(b) {
+  const box = b.closest('[data-cfor]'); if (!box) return false; const f = box.dataset.cfor;
+  if (b.dataset.cmore) { const g = box.querySelector('.col_grid'); g.hidden = !g.hidden; b.setAttribute('aria-expanded', !g.hidden); popIdle(4000); return true; }
+  const c = b.dataset.cv; if (!c) return false;
+  if (!isFx(c) && !col_base(f).some(q => q[0] === c) && !COLORS.includes(c)) col_S.cus = [c, ...col_S.cus.filter(q => q !== c)].slice(0, 4);
+  if (f === 'sel') col_recolor(c);
+  else if (f === 'pen' || f === 'hi') pickColor(c, f === 'hi');
+  else {
+    col_S.t[f] = c;
+    if (f === 'text' && tedSt) { tedSt.c = c; placeTed(); }
+    if (f === 'eq' && math_eqSt) { math_eqSt.c = c; drawLive(); }
+    syncBar(); drawTools(); popIdle(900);
+  }
+  col_save(); const open = !box.querySelector('.col_grid').hidden && !col_MORE.some(q => q[0] === c); box.outerHTML = col_row(f, open); return true;
+}
+// Recolor what's selected. Parts-drawn objects (graphs, kits, stamps…) keep their colored bits; only the black turns.
+function col_paintObj(st, c) {
+  const n = { ...st }; delete n._pp; delete n._bb; delete n._tl; delete n._ink; delete n._rcp;
+  if (isParts(st)) { n.rc = c; if (st.t !== 'rand' && (st.t !== 'sci' || ['vec', 'fbd', 'dgr'].includes(st.k))) n.c = c; }
+  else n.c = c;
+  return n;
+}
+function col_recolor(c) {
+  if (!S.sel) return; const p = page(), olds = S.sel.items, news = olds.map(st => col_paintObj(st, c));
+  olds.forEach((o, i) => { const j = p.strokes.indexOf(o); if (j >= 0) p.strokes[j] = news[i]; });
+  p.undo.push({ t: 'rep', olds, news }); p.redo = []; S.dirty = true; S.sel = { items: news }; drawInk(); drawTools(); syncBar(); popIdle(2500);
+}
+function col_tint(st, P) {
+  if (!st.rc || !P) return P;
+  const R = st._rcp; if (R && R.src === P && R.c === st.rc) return R.P;
+  const c = st.rc, blk = v => !v || col_BLK.has(String(v).toLowerCase());
+  const m = a => a && a.map(q => { const k1 = blk(q.c), k2 = q.lc != null && blk(q.lc); if (!k1 && !k2) return q; const o = { ...q }; if (k1) o.c = c; if (k2) o.lc = c; return o; });
+  const Q = { ...P, curves: m(P.curves), texts: m(P.texts), dots: m(P.dots), polys: m(P.polys), fills: m(P.fills) };
+  st._rcp = { src: P, c, P: Q }; return Q;
+}
+// The color dot on a selection opens this, near where you tapped.
+function col_selOpen(e) {
+  if (!S.sel) return; popFor = null; popAuto = true; popWait = false; pop.classList.remove('wide');
+  pop.innerHTML = `<div class="ink">${col_row('sel')}<p class="note">Changes the color of what’s selected. Colored parts of graphs and diagrams keep their colors.</p></div>`; pop.hidden = false;
+  const pw = pop.offsetWidth, ph = pop.offsetHeight, up = e.clientY - 30 - ph > 8;
+  pop.style.left = clamp(e.clientX - pw / 2, 8, innerWidth - pw - 8) + 'px';
+  pop.style.bottom = (up ? innerHeight - e.clientY + 30 : Math.max(8, innerHeight - e.clientY - 30 - ph)) + 'px';
+  popIdle(4000);
+}
 document.querySelectorAll('[data-tool=pen],[data-tool=hi],#bShape').forEach(b => b.insertAdjacentHTML('beforeend', '<i class="dot"></i>'));
 
 function syncBar() {
   document.querySelectorAll('.t').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === S.tool));
-  const c = S.tool === 'hi' ? S.col.hi : S.col.pen;
-  document.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c && S.tool !== 'eraser' && S.tool !== 'hand'));
+  col_mark();
   document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === S.size));
   document.querySelectorAll('[data-inst]').forEach(b => b.setAttribute('aria-pressed', !!S.inst[b.dataset.inst]));
-  document.querySelector('[data-tool=pen]').style.setProperty('--dc', fxBg(S.col.pen)); $('bShape').style.setProperty('--dc', fxBg(S.col.pen));
+  document.querySelector('[data-tool=pen]').style.setProperty('--dc', fxBg(S.col.pen)); $('bShape').style.setProperty('--dc', col_of('shape'));
   document.querySelector('[data-tool=hi]').style.setProperty('--dc', S.col.hi);
   $('bShape').querySelector('svg').outerHTML = svg(S.shape);
   document.querySelectorAll('[data-ovb]').forEach(b => b.setAttribute('aria-pressed', ovOn(b.dataset.ovb)));
@@ -1018,7 +1104,7 @@ function setTool(t) {
 document.querySelectorAll('.t').forEach(b => b.onclick = () => {
   if (b.dataset.tool === 'compass') { setTool('compass'); togglePop(b, compPop, null, true); return; }
   if (b.dataset.tool === 'shape') { setTool('shape'); togglePop(b, shapePop, null, true); return; }
-  if (b.dataset.tool === 'plane') { setTool('plane'); togglePop(b, () => `<div class="ink"><div class="sws">${planePop()}</div></div>`); return; }
+  if (b.dataset.tool === 'plane') { setTool('plane'); togglePop(b, () => `<div class="ink"><div class="sws">${planePop()}</div>${col_row('plane')}</div>`); return; }
   if (b.dataset.tool === 'nline') { setTool('nline'); togglePop(b, nlPop); return; }
   if (b.dataset.tool === 'fbar') { setTool('fbar'); togglePop(b, math_fbPop); return; }
   if (b.dataset.tool === 'tiles') { setTool('tiles'); togglePop(b, math_tlPop); return; }
@@ -1026,12 +1112,13 @@ document.querySelectorAll('.t').forEach(b => b.onclick = () => {
   if (b.dataset.tool === 'dtab') { setTool('dtab'); closePop(); toast(sci_TIPS.dtab); return; }
   if (sci_TOOLS[b.dataset.tool]) { setTool(b.dataset.tool); togglePop(b, () => sci_pop(b.dataset.tool)); return; }
   if (b.dataset.tool === 'text') { setTool('text'); togglePop(b, textPop); return; }
+  if (b.dataset.tool === 'eq') { setTool('eq'); togglePop(b, math_eqToolPop); return; }
   if (b.dataset.tool === 'select' || b.dataset.tool === 'laser') { setTool(b.dataset.tool); toast(TIPS[b.dataset.tool]); return; }
   if (b.dataset.tool === 'pen' || b.dataset.tool === 'hi') { if (S.tool !== b.dataset.tool) closePop(); setTool(b.dataset.tool); togglePop(b, inkPop, drawPreview, true); return; }
   setTool(b.dataset.tool);
 });
-function pickColor(c) {
-  if (S.tool === 'hi' && !isFx(c)) S.col.hi = c;
+function pickColor(c, hi) {
+  if (hi && !isFx(c)) { S.col.hi = c; if (S.tool !== 'hi') S.tool = 'hi'; }
   else { if (S.tool === 'hi' || S.tool === 'eraser' || S.tool === 'hand') S.tool = 'pen'; S.col.pen = c; }
   syncBar(); drawTools(); drawPreview(); popIdle(900);
 }
@@ -1071,7 +1158,7 @@ const shapePop = () => `<div class="ink shapes"><label>Flat shapes</label><div c
   <label>3D shapes <small>(hidden edges dashed)</small></label><div class="sws shg">${SHAPES3.map(shBtn).join('')}</div>
   <div class="sws">${[['none', 'No fill', '<rect x="4" y="6" width="16" height="12" rx="1.5"/>'], ['tint', 'Light fill', '<rect x="4" y="6" width="16" height="12" rx="1.5" fill="currentColor" fill-opacity=".28"/>'], ['solid', 'Solid fill', '<rect x="4" y="6" width="16" height="12" rx="1.5" fill="currentColor"/>']]
   .map(([k, n, d]) => `<button class="b shp" data-fill="${k}" aria-pressed="${S.fill === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
-  <div class="sws">${swHTML()}</div><div class="sws">${szHTML()}</div></div>`;
+  ${col_row('shape')}<div class="sws">${szHTML()}</div></div>`;
 const addPop = () => `<button class="b" data-add="plain">${svg('blank')}<span>Blank</span></button><button class="b" data-add="grid">${svg('grid')}<span>Grid</span></button><button class="b" data-add="lines">${svg('lines')}<span>Lined</span></button>` +
   (S.pages.length > 1 ? `<button class="b danger" data-add="del">${svg('trash')}<span>Delete this page</span></button>` : '');
 // Page menu: Save PDF on top, then thumbnails. The selected page gets its own delete button (tap twice).
@@ -1114,6 +1201,7 @@ const czEnd = e => {
 pop.addEventListener('pointerup', czEnd); pop.addEventListener('pointercancel', czEnd);
 pop.onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (col_click(b)) return;
   if (b.dataset.msec) { const sc = pop.querySelector('.mscroll'), c = sc && sc.querySelectorAll('.mcol')[+b.dataset.msec]; if (c) sc.scrollTo({ left: c.offsetLeft - 4, behavior: 'smooth' }); return; }
   if (sci_popClick(b)) return;
   if (b.dataset.finger) { finger = b.dataset.finger; try { localStorage.setItem('boardInk.finger', finger); } catch (_) { } pop.querySelectorAll('[data-finger]').forEach(x => x.setAttribute('aria-pressed', x.dataset.finger === finger)); const n = b.parentNode.nextElementSibling; if (n) n.textContent = fingerNote(); popIdle(2500); return; }
@@ -1129,12 +1217,13 @@ pop.onclick = e => {
     else if (k === 'shape') pop.innerHTML = shapePop();
     else if (k === 'eraser' || k === 'hand') closePop();
     else if (k === 'text') pop.innerHTML = textPop();
+    else if (k === 'eq') pop.innerHTML = math_eqToolPop();
     else if (k === 'nline') pop.innerHTML = nlPop();
     else if (k === 'fbar') pop.innerHTML = math_fbPop();
     else if (k === 'tiles') pop.innerHTML = math_tlPop();
     else if (k === 'rand') pop.innerHTML = math_randPop();
     else if (sci_TOOLS[k] && k !== 'dtab') pop.innerHTML = sci_pop(k);
-    else if (k === 'plane') pop.innerHTML = `<div class="ink"><div class="sws">${planePop()}</div></div>`;
+    else if (k === 'plane') pop.innerHTML = `<div class="ink"><div class="sws">${planePop()}</div>${col_row('plane')}</div>`;
     else if (k === 'compass') pop.innerHTML = compPop();
     else { closePop(); toast(TIPS[k]); }
     return;
@@ -1162,7 +1251,6 @@ pop.onclick = e => {
   if (b.dataset.tlup) { S.tl.up = b.dataset.tlup === '1'; setTool('tiles'); pop.innerHTML = math_tlPop(); return; }
   if (b.dataset.nl) { S.nl.p = b.dataset.nl; setTool('nline'); closePop(); toast('Tap to drop the number line, or drag left to right to size it.'); return; }
   if (b.dataset.nlt) { S.nl.nums = !S.nl.nums; b.setAttribute('aria-pressed', S.nl.nums); popIdle(2500); return; }
-  if (b.dataset.c) { pickColor(b.dataset.c); if (S.tool === 'text' && tedSt) { tedSt.c = penColor(); placeTed(); } return; }
   if (b.dataset.s) { pickSize(+b.dataset.s); return; }
   if (b.dataset.cu) { compU = b.dataset.cu; if (compU !== 'off' && compU !== MU) { MU = compU; try { localStorage.setItem('boardInk.unit', MU); } catch (_) { } } try { localStorage.setItem('boardInk.compU', compU); } catch (_) { } pop.querySelectorAll('[data-cu]').forEach(q => q.setAttribute('aria-pressed', q.dataset.cu === compU)); if (S.comp && compStep()) S.comp.r = Math.max(compStep(), Math.round(S.comp.r / compStep()) * compStep()); drawTools(); popIdle(900); return; }
   if (b.dataset.fill) { S.fill = b.dataset.fill; try { localStorage.setItem('boardInk.fill', S.fill); } catch (_) { } if (!FILLABLE.has(S.shape) && S.fill !== 'none') S.shape = 'rect'; setTool('shape'); pop.querySelectorAll('[data-fill]').forEach(x => x.setAttribute('aria-pressed', x.dataset.fill === S.fill)); pop.querySelectorAll('[data-shape]').forEach(x => x.setAttribute('aria-pressed', x.dataset.shape === S.shape)); popIdle(900); return; }
@@ -1207,13 +1295,14 @@ const czPop = () => { const rest = ITEMS.filter(q => !onBar.has(q[0]));
   <div class="czline"><h4>On the toolbar<small>Tap to move into More · drag to reorder</small></h4><div class="czrow czon">${barOrder.map(k => ITEMS.find(q => q[0] === k)).map(q => itemBtn(q, 'data-czk')).join('') || '<p class="note">Only Pen and More.</p>'}</div></div>
   <div class="czline"><h4>In More<small>Tap to put on the toolbar</small></h4><div class="czrow">${SECTIONS.map(([n]) => { const its = rest.filter(q => secOf(q[0]) === n); return its.length ? `<span class="czsec">${n}</span>${its.map(q => itemBtn(q, 'data-czk')).join('')}` : ''; }).join('') || '<p class="note">Nothing. Everything is on the toolbar.</p>'}</div></div>
   <div class="czline"><h4>Ready-made</h4><div class="czrow">${Object.entries(LAYOUTS).map(([k, [n, ic]]) => `<button class="b shp" data-czl="${k}">${svg(ic)}<span>${n}</span></button>`).join('')}<button class="b shp" data-czr="1">${svg('undo')}<span>Reset</span></button><button class="czdone" data-czd="1">Done</button></div></div></div>`; };
-const textPop = () => `<div class="ink"><label>Text size</label><div class="seg">${['Small', 'Medium', 'Large'].map((n, i) => `<button class="b" data-tz="${i}" aria-pressed="${S.tsize === i}">${n}</button>`).join('')}</div><div class="sws">${swHTML()}</div><p class="note">Tap the page to type. Tap away to finish. Tap a text box to change it.</p></div>`;
+const math_eqToolPop = () => `<div class="ink">${col_row('eq')}<p class="note">${TIPS.eq}</p></div>`;
+const textPop = () => `<div class="ink"><label>Text size</label><div class="seg">${['Small', 'Medium', 'Large'].map((n, i) => `<button class="b" data-tz="${i}" aria-pressed="${S.tsize === i}">${n}</button>`).join('')}</div>${col_row('text')}<p class="note">Tap the page to type. Tap away to finish. Tap a text box to change it.</p></div>`;
 const nlPop = () => `<div class="ink"><div class="sws">${NLS.map(P => `<button class="b shp" data-nl="${P.id}" aria-pressed="${S.nl.p === P.id}">${svg('nline')}<span>${P.n}</span></button>`).join('')}</div>
-  <div class="sws"><button class="b shp" data-nlt="nums" aria-pressed="${S.nl.nums}">${svg('text')}<span>Numbers</span></button></div><p class="note">Tap to drop a number line, or drag left to right to size it.</p></div>`;
+  <div class="sws"><button class="b shp" data-nlt="nums" aria-pressed="${S.nl.nums}">${svg('text')}<span>Numbers</span></button></div>${col_row('nline')}<p class="note">Tap to drop a number line, or drag left to right to size it.</p></div>`;
 const smoothWord = v => v < 0.15 ? 'Raw' : v < 0.35 ? 'Light' : v < 0.6 ? 'Medium' : v < 0.85 ? 'Smooth' : 'Silky';
 const wmNote = () => S.wm === 'pressure' ? 'If your pen doesn’t report pressure, speed is used instead.' : S.wm === 'even' ? 'Every line has the same width, like a marker.' : 'Write slowly for bold lines and quickly for fine ones.';
 const wmName = () => ({ speed: 'Speed', pressure: 'Pen pressure', even: 'Nothing (even)' })[S.wm];
-const inkPop = () => `<div class="ink"><div class="sws">${swHTML()}</div><div class="sws">${szHTML()}</div><canvas id="pv" aria-label="Preview of the ink"></canvas></div>`;
+const inkPop = () => `<div class="ink">${col_row(S.tool === 'hi' ? 'hi' : 'pen')}<div class="sws">${szHTML()}</div><canvas id="pv" aria-label="Preview of the ink"></canvas></div>`;
 // Settings (Drew): set once and leave alone. Opened from the gear in More.
 const setPop = () => `<div class="ink"><label>What I teach</label><div class="sws tchs">${tch.chips('data-tch')}</div>
   <label for="sm">Smoothness <output id="smv">${Math.round(S.smooth * 100)} · ${smoothWord(S.smooth)}</output></label>
@@ -1410,7 +1499,7 @@ function makePlane(a, b) {
   let cell, x, y;
   if (!b) { cell = Math.min(pg.w, pg.h) * 0.72 / Math.max(nx, ny); x = a[0] - cell * nx / 2; y = a[1] - cell * ny / 2; x = clamp(x, Math.min(8, pg.w - cell * nx - 8), Math.max(8, pg.w - cell * nx - 8)); y = clamp(y, Math.min(8, pg.h - cell * ny - 8), Math.max(8, pg.h - cell * ny - 8)); }
   else { cell = Math.max(2, Math.min(Math.abs(b[0] - a[0]) / nx, Math.abs(b[1] - a[1]) / ny)); x = b[0] >= a[0] ? a[0] : a[0] - cell * nx; y = b[1] >= a[1] ? a[1] : a[1] - cell * ny; }
-  return { t: 'plane', x, y, cell, xr: P.x.slice(), yr: P.y.slice(), grid: S.plane.grid, nums: S.plane.nums, c: penColor(), a: 1 };
+  return { t: 'plane', x, y, cell, xr: P.x.slice(), yr: P.y.slice(), grid: S.plane.grid, nums: S.plane.nums, c: col_of('plane'), a: 1 };
 }
 // Grid lines, axes with arrows, and labels in page units; shared by the screen and the saved PDF.
 function planeParts(st) {
@@ -1464,7 +1553,7 @@ const NLS = [{ id: '0-10', n: '0 to 10', lo: 0, hi: 10, st: 1, lab: 1 }, { id: '
 function makeNline(a, b) {
   const P = NLS.find(q => q.id === S.nl.p) || NLS[0], pg = page(); let x, len;
   if (!b) { len = pg.w * 0.72; x = clamp(a[0] - len / 2, 8, Math.max(8, pg.w - len - 8)); } else { len = Math.max(40 / S.v.s, Math.abs(b[0] - a[0])); x = Math.min(a[0], b[0]); }
-  return { t: 'nline', x, y: a[1], len, lo: P.lo, hi: P.hi, step: P.st, lab: P.lab, frac: P.frac || 0, nums: S.nl.nums, c: penColor(), a: 1 };
+  return { t: 'nline', x, y: a[1], len, lo: P.lo, hi: P.hi, step: P.st, lab: P.lab, frac: P.frac || 0, nums: S.nl.nums, c: col_of('nline'), a: 1 };
 }
 const gcd = (a, b) => b ? gcd(b, a % b) : a;
 function fmtNum(v, st) {
@@ -1781,7 +1870,7 @@ const math_fbCusRow = () => { const c = S.fb.cus, v = math_fbCustom(c), on = !!c
 const math_fbPop = () => `<div class="ink"><label>Fraction bars</label><div class="sws">${math_FB_NS.map(n => `<button class="b num" data-fbn="${n}" aria-pressed="${S.fb.n === n && !S.fb.cus}">${n === 1 ? '1' : '1/' + n}<small>${n === 1 ? 'whole' : n + ' parts'}</small></button>`).join('')}<button class="b num" data-fbn="wall" aria-pressed="${S.fb.n === 'wall'}">Wall<small>1 to 1/12</small></button></div><label>Labels</label><div class="seg">${[['frac', 'Fractions'], ['dec', 'Decimals'], ['pct', 'Percents'], ['none', 'None']].map(q => `<button class="b" data-fbl="${q[0]}" aria-pressed="${S.fb.lab === q[0]}">${q[1]}</button>`).join('')}</div>${math_fbCusRow()}<p class="note">Tap the page to place a bar. Tap a piece to shade it. Drag bars to move them; they snap to line up.</p></div>`;
 const math_tlPop = () => `<div class="ink"><label>Algebra tiles</label><div class="sws">${math_TL_KINDS.map(q => `<button class="b num" data-tlk="${q[0]}" aria-pressed="${S.tl.k === q[0]}"><span style="display:inline-block;min-width:34px;padding:3px 6px;border-radius:5px;border:1px solid #16181b;background:${S.tl.neg ? '#e0453a' : math_TL_COL[q[0]]};color:${q[0] === '1' && !S.tl.neg ? '#16181b' : '#fff'};font-style:${q[0] === '1' ? 'normal' : 'italic'}">${S.tl.neg ? '−' : ''}${q[1]}</span></button>`).join('')}</div><div class="seg"><button class="b" data-tlneg="0" aria-pressed="${!S.tl.neg}">Positive</button><button class="b" data-tlneg="1" aria-pressed="${S.tl.neg}">Negative</button><button class="b" data-tlup="0" aria-pressed="${!S.tl.up}">Lying flat</button><button class="b" data-tlup="1" aria-pressed="${S.tl.up}">Standing up</button></div><p class="note">Tap the page to drop a tile. Drag tiles to move them; they snap together. Tap a tile to flip it between + and −.</p></div>`;
 const isParts = st => st.t === 'sci' || st.t === 'plane' || st.t === 'nline' || st.t === 'eq' || st.t === 'fbar' || st.t === 'tile' || st.t === 'rand' || st.t === 'net';
-const partsOf = st => st.t === 'sci' ? sci_parts(st) : st.t === 'plane' ? planeParts(st) : st.t === 'eq' ? math_eqParts(st) : st.t === 'fbar' ? math_fbarParts(st) : st.t === 'tile' ? math_tileParts(st) : st.t === 'rand' ? math_randParts(st) : st.t === 'net' ? netParts(st) : nlineParts(st);
+const partsOf = st => col_tint(st, st.t === 'sci' ? sci_parts(st) : st.t === 'plane' ? planeParts(st) : st.t === 'eq' ? math_eqParts(st) : st.t === 'fbar' ? math_fbarParts(st) : st.t === 'tile' ? math_tileParts(st) : st.t === 'rand' ? math_randParts(st) : st.t === 'net' ? netParts(st) : nlineParts(st));
 // Move and resize any object: ink, graph, number line or text.
 function mapPt(M, x, y) { return [(x - M.o[0]) * M.k + M.o[0] + M.d[0], (y - M.o[1]) * M.k + M.o[1] + M.d[1]]; }
 function xfObj(st, M) {
@@ -1798,7 +1887,7 @@ function paintPlane(ctx, st) {
     if (G.sg) { ctx.lineWidth = 0.7; ctx.strokeStyle = G.c; ctx.stroke(); ctx.strokeStyle = G.lc; for (const g of G.sg) { ctx.lineWidth = g[4]; ctx.beginPath(); ctx.moveTo(g[0], g[1]); ctx.lineTo(g[2], g[3]); ctx.stroke(); } } }
   for (const F of P.fills || []) { ctx.globalAlpha = F.a; ctx.fillStyle = F.c; ctx.beginPath(); for (const r of F.r) ctx.rect(r[0], r[1], r[2], r[3] + 0.05); ctx.fill(); ctx.globalAlpha = 1; }
   if (P.grid.length) { ctx.strokeStyle = '#a9bdd1'; ctx.lineWidth = 0.55; ctx.beginPath(); for (const g of P.grid) { ctx.moveTo(g[0], g[1]); ctx.lineTo(g[2], g[3]); } ctx.stroke(); }
-  ctx.strokeStyle = st.c; ctx.lineWidth = 1.3; ctx.beginPath(); for (const g of P.axes) { ctx.moveTo(g[0], g[1]); ctx.lineTo(g[2], g[3]); } ctx.stroke();
+  ctx.strokeStyle = st.rc || st.c; ctx.lineWidth = 1.3; ctx.beginPath(); for (const g of P.axes) { ctx.moveTo(g[0], g[1]); ctx.lineTo(g[2], g[3]); } ctx.stroke();
   if (P.curves) { ctx.lineJoin = 'round'; for (const C of P.curves) { ctx.lineWidth = C.w || Math.max(1.6, (st.cell || 10) * 0.12); ctx.setLineDash(C.dash ? [ctx.lineWidth * 3, ctx.lineWidth * 2.5] : []); ctx.strokeStyle = C.c; ctx.beginPath(); if (C.segs) for (let i = 0; i < C.pts.length; i += 2) { ctx.moveTo(C.pts[i][0], C.pts[i][1]); ctx.lineTo(C.pts[i + 1][0], C.pts[i + 1][1]); } else C.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); } ctx.setLineDash([]); }
   for (const d of P.dots || []) { ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, TAU); ctx.fill(); }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -2296,7 +2385,7 @@ function shapeStroke(a, b, kind) {
     else { poly([[xm, y0], [x0, cyb]]); poly([[xm, y0], [x1, cyb]]); }
   }
   else if (kind === 'sphere') { const R = Math.min(W, H) / 2, cx = a[0] + Math.sign(b[0] - a[0] || 1) * R, cy = a[1] + Math.sign(b[1] - a[1] || 1) * R; curve(ell(cx, cy, R, R, 0, TAU, 140)); curve(ell(cx, cy, R, R * 0.3, 0, Math.PI)); hidden(ell(cx, cy, R, R * 0.3, Math.PI, TAU)); }
-  const st = { c: penColor(), a: 1, l: L, kd: kind };
+  const st = { c: col_of('shape'), a: 1, l: L, kd: kind };
   if (sk.length) st.sk = sk;
   if (kind === 'circle') st.arc = [a[0], a[1], Math.hypot(b[0] - a[0], b[1] - a[1]), 0, TAU];
   if (FILLABLE.has(kind) && S.fill !== 'none') { const p = [], o = L[0]; for (let i = 0; i < o.length - 3; i += 3) p.push(o[i], o[i + 1]); st.f = { a: S.fill === 'solid' ? 1 : 0.25, p }; }
@@ -2575,11 +2664,11 @@ function drawCompass(x, C) {
   x.shadowColor = 'transparent';
   const taper = (g, t, w0, col) => { const dx = t[0] - g[0], dy = t[1] - g[1], L = Math.hypot(dx, dy) || 1, ux = -dy / L, uy = dx / L; x.fillStyle = col; x.beginPath(); x.moveTo(g[0] + ux * w0, g[1] + uy * w0); x.lineTo(t[0], t[1]); x.lineTo(g[0] - ux * w0, g[1] - uy * w0); x.closePath(); x.fill(); };
   taper(G.gN, [C.cx, C.cy], 4 * px, '#2b3036');
-  taper(G.gP, P, 4 * px, '#2b3036'); const pc = [G.gP[0] + (P[0] - G.gP[0]) * 0.72, G.gP[1] + (P[1] - G.gP[1]) * 0.72]; taper(pc, P, 1.6 * px, penColor());
+  taper(G.gP, P, 4 * px, '#2b3036'); const pc = [G.gP[0] + (P[0] - G.gP[0]) * 0.72, G.gP[1] + (P[1] - G.gP[1]) * 0.72]; taper(pc, P, 1.6 * px, col_of('compass'));
   x.fillStyle = '#2b3036'; x.beginPath(); x.arc(Hx, Hy, 9 * px, 0, TAU); x.fill();
   // grips
   const grip = (g, fill) => { x.lineWidth = 3 * px; x.strokeStyle = '#ff4f00'; x.fillStyle = fill; x.beginPath(); x.arc(g[0], g[1], 15 * px, 0, TAU); x.fill(); x.stroke(); };
-  grip(G.gN, 'rgba(255,255,255,.85)'); grip(G.gP, penColor());
+  grip(G.gN, 'rgba(255,255,255,.85)'); grip(G.gP, col_of('compass'));
   x.strokeStyle = '#fff'; x.lineWidth = 2 * px; x.beginPath(); x.arc(G.gP[0], G.gP[1], 11 * px, 0, TAU); x.stroke();
   // fine crosshair on the needle point
   x.strokeStyle = '#ff4f00'; x.lineWidth = 1.2 * px; x.beginPath();
@@ -2625,7 +2714,7 @@ compU = 'in'; try { compU = localStorage.getItem('boardInk.compU') || MU; if (co
 function inFrac(v) { const n = Math.round(v * 16), w = Math.floor(n / 16), r = n % 16; if (!r) return `${w}`; const g = gcd(r, 16); return `${w ? w + ' ' : ''}${r / g}/${16 / g}`; }
 const compLabel = r => compU === 'off' ? '' : compU === 'cm' ? `r = ${(r / CM).toFixed(1)} cm` : `r = ${inFrac(r / INCH)} in`;
 const compStep = () => compU === 'cm' ? CM / 10 : compU === 'in' ? INCH / 16 : 0;
-const compPop = () => `<div class="ink"><label>Compass measures in</label><div class="seg">${[['in', 'Inches'], ['cm', 'Centimeters'], ['off', 'No measurement']].map(([k, n]) => `<button class="b" data-cu="${k}" aria-pressed="${compU === k}">${n}</button>`).join('')}</div><p class="note">Drag from the center to set the radius, then drag around to draw. Tap Compass again to start over.</p></div>`;
+const compPop = () => `<div class="ink"><label>Compass measures in</label><div class="seg">${[['in', 'Inches'], ['cm', 'Centimeters'], ['off', 'No measurement']].map(([k, n]) => `<button class="b" data-cu="${k}" aria-pressed="${compU === k}">${n}</button>`).join('')}</div>${col_row('compass')}<p class="note">Drag from the center to set the radius, then drag around to draw. Tap Compass again to start over.</p></div>`;
 function compassDown(e, x, y) {
   const C = S.comp, tol = 24 / S.v.s, tipTol = 12 / S.v.s;
   if (!C || C.r <= 0) { const q = snapGeom(x, y, SNAP_PX / S.v.s) || [x, y]; S.comp = { cx: q[0], cy: q[1], r: 0, a: 0 }; act = { k: 'cradius', id: e.pointerId, ox: 0, oy: 0 }; return; }
@@ -2649,7 +2738,7 @@ function compassMove(x, y) {
     act.last = ang; act.sum = clamp(act.sum + d, -TAU, TAU); C.a = act.a0 + act.sum;
     const r = SIZES[S.size] / 2, n = Math.max(2, Math.ceil(Math.abs(act.sum) * C.r / 1.5)), f = [];
     for (let k = 0; k <= n; k++) { const t = act.a0 + act.sum * k / n; f.push(C.cx + C.r * Math.cos(t), C.cy + C.r * Math.sin(t), r); }
-    act.st = { c: penColor(), a: 1, l: [f], arc: [C.cx, C.cy, C.r, Math.min(act.a0, act.a0 + act.sum), Math.max(act.a0, act.a0 + act.sum)] };
+    act.st = { c: col_of('compass'), a: 1, l: [f], arc: [C.cx, C.cy, C.r, Math.min(act.a0, act.a0 + act.sum), Math.max(act.a0, act.a0 + act.sum)] };
   }
 }
 
@@ -2739,7 +2828,7 @@ stage.addEventListener('pointerdown', e => {
     case 'pen': case 'hi': startInk(e, null); live(); break;
     case 'eraser': act = { k: 'erase', id: e.pointerId, del: [], at: [x, y] }; eraseAt(x, y); live(); break;
     case 'plane': act = { k: 'plane', id: e.pointerId, a: [x, y], st: makePlane([x, y], null) }; live(); break;
-    case 'shape': if (S.sel && S.sel.items.length === 1 && (S.sel.items[0].t === 'solid' || canLb(S.sel.items[0]))) { const sl = S.sel.items[0], b = selBox(false), h = selHandles(b); const ek = sl.t !== 'solid' ? nearEdge(sl, x, y) : null; if (!cornerAt(sl, x, y, 16) && [h.rs, h.del, ...(h.rot || [])].some(g => Math.hypot(x - g[0], y - g[1]) < h.hr * 1.15) || (sl.t === 'solid' && (nearEdge(sl, x, y) != null || (x > b[0] && x < b[2] && y > b[1] && y < b[3])))) { selectDown(e, x, y); toolsSoon(); live(); break; }
+    case 'shape': if (S.sel && S.sel.items.length === 1 && (S.sel.items[0].t === 'solid' || canLb(S.sel.items[0]))) { const sl = S.sel.items[0], b = selBox(false), h = selHandles(b); const ek = sl.t !== 'solid' ? nearEdge(sl, x, y) : null; if (!cornerAt(sl, x, y, 16) && [h.rs, h.del, h.col, ...(h.rot || [])].some(g => Math.hypot(x - g[0], y - g[1]) < h.hr * 1.15) || (sl.t === 'solid' && (nearEdge(sl, x, y) != null || (x > b[0] && x < b[2] && y > b[1] && y < b[3])))) { selectDown(e, x, y); toolsSoon(); live(); break; }
         if (ek != null) { act = { k: 'shape', id: e.pointerId, a: [x, y], bs: [x, y], st: null, t0: performance.now(), sn: newSnap(), lbTap: { st: sl, k: ek } }; break; } clearSel(); }
       act = { k: 'shape', id: e.pointerId, a: [x, y], bs: [x, y], st: null, t0: performance.now(), sn: newSnap() }; break;
     case 'compass': compassDown(e, x, y); toolsSoon(); break;
@@ -3000,7 +3089,7 @@ function chainSegs(segs) { // join edges that share ends into longer lines, so d
 function makeSolid(a, b, k) {
   const W = Math.abs(b[0] - a[0]), H = Math.abs(b[1] - a[1]), asp = H / Math.max(W, 1e-6);
   const d = k === 'cube' || k === 'sphere' ? [1, 1, 1] : k === 'prism' ? [1, clamp(asp, 0.25, 3) * 0.7, 0.65] : k === 'tprism' ? [1, clamp(asp, 0.3, 3) * 0.8, 1.1] : [1, clamp(asp, 0.3, 4), 1];
-  const st = { t: 'solid', k, x: 0, y: 0, s: 100, d, R: R0_3D.slice(), B: R0_3D.slice(), ang: [0, 0, 0], c: penColor(), r: 0 };
+  const st = { t: 'solid', k, x: 0, y: 0, s: 100, d, R: R0_3D.slice(), B: R0_3D.slice(), ang: [0, 0, 0], c: col_of('shape'), r: 0 };
   const bb = bbOf(solidInk(st)), sw = (bb[2] - bb[0]) / 100, sh = (bb[3] - bb[1]) / 100, sc = Math.max(1, Math.min(W / sw, H / sh));
   st.s = k === 'sphere' ? Math.max(1, Math.min(W, H) / 2) : sc; st.x = (a[0] + b[0]) / 2; st.y = (a[1] + b[1]) / 2; st.r = SIZES[S.size] / 2; delete st._ink; delete st._bb;
   return st;
@@ -3307,7 +3396,7 @@ async function buildPdf() {
         const P = partsOf(st), seg = a => a.map(g => `M ${f2(g[0])} ${f2(g[1])} L ${f2(g[2])} ${f2(g[3])}`).join(' ');
         if (!fonts) fonts = [await out.embedFont(StandardFonts.Helvetica), await out.embedFont(StandardFonts.HelveticaOblique), await out.embedFont(StandardFonts.Symbol), await out.embedFont(StandardFonts.HelveticaBold)];
         if (P.grid.length) pg.drawSvgPath(seg(P.grid), { x: 0, y: 0, borderColor: hex('#a9bdd1'), borderWidth: 0.55 });
-        if (P.axes.length) pg.drawSvgPath(seg(P.axes), { x: 0, y: 0, borderColor: hex(st.c), borderWidth: 1.3 });
+        if (P.axes.length) pg.drawSvgPath(seg(P.axes), { x: 0, y: 0, borderColor: hex(st.rc || st.c), borderWidth: 1.3 });
         for (const G of P.polys || []) { pg.drawSvgPath(G.pts.map((q, i) => `${i ? 'L' : 'M'} ${f2(q[0])} ${f2(q[1])}`).join(' ') + ' Z', { x: 0, y: 0, color: hex(G.c), opacity: G.a ?? 1, borderWidth: 0 }); for (const g of G.sg || []) pg.drawSvgPath(`M ${f2(g[0])} ${f2(g[1])} L ${f2(g[2])} ${f2(g[3])}`, { x: 0, y: 0, borderColor: hex(G.lc), borderWidth: g[4], borderLineCap: 1 }); }
         for (const F of P.fills || []) if (F.r.length) pg.drawSvgPath(F.r.map(r => `M ${f2(r[0])} ${f2(r[1])} L ${f2(r[0] + r[2])} ${f2(r[1])} L ${f2(r[0] + r[2])} ${f2(r[1] + r[3])} L ${f2(r[0])} ${f2(r[1] + r[3])} Z`).join(' '), { x: 0, y: 0, color: hex(F.c), opacity: F.a, borderWidth: 0 });
         for (const C of P.curves || []) if (C.pts.length > 1) { const w = C.w || Math.max(1.6, st.cell * 0.12), d = C.segs ? C.pts.map((q, i) => `${i % 2 ? 'L' : 'M'} ${f2(q[0])} ${f2(q[1])}`).join(' ') : C.pts.map((q, i) => `${i ? 'L' : 'M'} ${f2(q[0])} ${f2(q[1])}`).join(' ');
@@ -3392,13 +3481,16 @@ function selBox(withAct) {
   if (withAct && act && (act.k === 'selmove' || act.k === 'selscale')) { const M = selM(act), a = mapPt(M, b[0], b[1]), c = mapPt(M, b[2], b[3]); b = [a[0], a[1], c[0], c[1]]; }
   return b;
 }
-function selHandles(b) { const pad = (S.sel && S.sel.items.length === 1 && lbCorners(S.sel.items[0]).length ? 26 : 10) / S.v.s, one = S.sel && S.sel.items.length === 1 && S.sel.items[0].t === 'solid'; return { pad, del: [b[2] + pad, b[1] - pad], rs: [b[2] + pad, b[3] + pad], hr: 22 / S.v.s, tb: null, sp: null, rot: one ? [0, 1, 2].map(i => [b[0] - pad, b[3] + pad - i * 50 / S.v.s, i]) : null }; }
+function selHandles(b) { const pad = (S.sel && S.sel.items.length === 1 && lbCorners(S.sel.items[0]).length ? 26 : 10) / S.v.s, one = S.sel && S.sel.items.length === 1 && S.sel.items[0].t === 'solid'; return { pad, del: [b[2] + pad, b[1] - pad], rs: [b[2] + pad, b[3] + pad], col: [b[0] - pad, b[1] - pad], hr: 22 / S.v.s, tb: null, sp: null, rot: one ? [0, 1, 2].map(i => [b[0] - pad, b[3] + pad - i * 50 / S.v.s, i]) : null }; }
 function drawSel(x) {
   const px = 1 / S.v.s, b = selBox(true), H2 = selHandles(b), pad = H2.pad;
   x.save(); x.setLineDash([8 * px, 6 * px]); x.lineWidth = 2 * px; x.strokeStyle = '#ff4f00'; x.strokeRect(b[0] - pad, b[1] - pad, b[2] - b[0] + 2 * pad, b[3] - b[1] + 2 * pad); x.setLineDash([]);
   const r = 18 * px; x.lineWidth = 3 * px; x.lineCap = 'round';
   x.fillStyle = '#d92b2b'; x.beginPath(); x.arc(H2.del[0], H2.del[1], r, 0, TAU); x.fill(); x.strokeStyle = '#fff'; x.beginPath(); x.moveTo(H2.del[0] - r * 0.4, H2.del[1] - r * 0.4); x.lineTo(H2.del[0] + r * 0.4, H2.del[1] + r * 0.4); x.moveTo(H2.del[0] + r * 0.4, H2.del[1] - r * 0.4); x.lineTo(H2.del[0] - r * 0.4, H2.del[1] + r * 0.4); x.stroke();
   x.fillStyle = '#ff4f00'; x.beginPath(); x.arc(H2.rs[0], H2.rs[1], r, 0, TAU); x.fill(); x.beginPath(); const q = r * 0.45; x.moveTo(H2.rs[0] - q, H2.rs[1] - q); x.lineTo(H2.rs[0] + q, H2.rs[1] + q); x.moveTo(H2.rs[0] + q, H2.rs[1] + q - q * 0.9); x.lineTo(H2.rs[0] + q, H2.rs[1] + q); x.lineTo(H2.rs[0] + q - q * 0.9, H2.rs[1] + q); x.moveTo(H2.rs[0] - q, H2.rs[1] - q + q * 0.9); x.lineTo(H2.rs[0] - q, H2.rs[1] - q); x.lineTo(H2.rs[0] - q + q * 0.9, H2.rs[1] - q); x.stroke();
+  { const g = H2.col, HU = ['#e5484d', '#ff9a1f', '#ffd400', '#2f9e44', '#0a7cff', '#7b3fc4']; // rainbow dot: change the color
+    HU.forEach((hc, i) => { x.fillStyle = hc; x.beginPath(); x.moveTo(g[0], g[1]); x.arc(g[0], g[1], r, i * TAU / 6 - Math.PI / 2, (i + 1) * TAU / 6 - Math.PI / 2); x.closePath(); x.fill(); });
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(g[0], g[1], r * 0.55, 0, TAU); x.fill(); x.fillStyle = col_cur('sel'); x.beginPath(); x.arc(g[0], g[1], r * 0.4, 0, TAU); x.fill(); }
   if (S.sel.items.length === 1 && canLb(S.sel.items[0])) { const st = S.sel.items[0]; // little chips to tap for radius / height
     for (const E of lbEdges(st)) { if (!E.help || (st.lb && st.lb.on !== false && lbText(st, E.k))) continue; const m = [(E.a[0] + E.b[0]) / 2, (E.a[1] + E.b[1]) / 2], cr = 13 * px;
       x.setLineDash([4 * px, 3 * px]); x.strokeStyle = 'rgba(10,124,255,.55)'; x.lineWidth = 1.5 * px; x.beginPath(); x.moveTo(E.a[0], E.a[1]); x.lineTo(E.b[0], E.b[1]); x.stroke(); x.setLineDash([]);
@@ -3433,6 +3525,7 @@ function selectDown(e, x, y) {
     const ck = S.sel.items.length === 1 ? cornerAt(S.sel.items[0], x, y, 16) : null; // a corner wins over a nearby handle
     if (ck) { act = { k: 'selmove', id: e.pointerId, start: [x, y], d: [0, 0], edge: ck }; S.selHiding = true; drawInk(); return; }
     if (Math.hypot(x - h.del[0], y - h.del[1]) < h.hr) { deleteSel(); return; }
+    if (Math.hypot(x - h.col[0], y - h.col[1]) < h.hr) { col_selOpen(e); return; }
     const rg = h.rot && h.rot.find(g => Math.hypot(x - g[0], y - g[1]) < h.hr * 1.1);
     if (rg) { const st = S.sel.items[0], ang = st.ang ? st.ang.slice() : [0, 0, 0]; act = { k: 'tumble', id: e.pointerId, st, ax: rg[2], at: [e.clientX, e.clientY], B: st.B || st.R.slice(), ang, a0: ang[rg[2]], sn: newSnap(), g: rg }; act.sn.prev = ang[rg[2]]; act.tmp = st; S.selHiding = true; drawInk(); drawTools(); return; }
     if (h.sp && Math.hypot(x - h.sp[0], y - h.sp[1]) < h.hr * 1.15) { const st = S.sel.items[0]; act = { k: 'spin', id: e.pointerId, st, g: Math.atan2(y - st.y, x - st.x), R: st.R.slice() }; act.tmp = st; S.selHiding = true; drawInk(); return; }
@@ -3454,7 +3547,7 @@ function finishLasso(A) {
   if (len * S.v.s < 12) { const [x, y] = poly[0]; for (let i = p.strokes.length - 1; i >= 0; i--) if (hitStroke(p.strokes[i], x, y, 14 / S.v.s)) { items = [p.strokes[i]]; break; } }
   else items = p.strokes.filter(st => inLasso(st, poly));
   S.sel = items.length ? { items } : null;
-  if (S.sel && !selTipShown) { selTipShown = true; toast('Drag to move it. Orange corner resizes, red × deletes.'); }
+  if (S.sel && !selTipShown) { selTipShown = true; toast('Drag to move it. Orange corner resizes, red × deletes, rainbow dot changes the color.'); }
 }
 function commitXf(A) {
   S.selHiding = false; const M = selM(A);
@@ -3474,7 +3567,7 @@ function deleteSel() {
 const ted = $('ted');
 function openText(x, y, old) {
   tedOld = old || null; const size = old ? old.size : TSZ[S.tsize];
-  tedSt = { x: old ? old.x : x, y: old ? old.y : y - size * 0.6, size, c: old ? old.c : penColor() };
+  tedSt = { x: old ? old.x : x, y: old ? old.y : y - size * 0.6, size, c: old ? old.c : col_of('text') };
   if (old) drawInk(); ted.value = old ? old.s : ''; ted.hidden = false; placeTed(); ted.focus(); setTimeout(() => { if (tedSt) ted.focus(); }, 0); setTimeout(() => { if (tedSt) ted.focus(); }, 120);
 }
 function placeTed() {
@@ -3529,7 +3622,7 @@ function math_placeEq() {
 }
 function math_openEq(x, y, old) {
   math_eqOld = old || null; const size = old ? old.size : math_EQ_SZ[math_eqSize][1];
-  math_eqSt = { x: old ? old.x : x, y: old ? old.y : y - size * 0.6, size, c: old ? old.c : penColor() };
+  math_eqSt = { x: old ? old.x : x, y: old ? old.y : y - size * 0.6, size, c: old ? old.c : col_of('eq') };
   math_eqIn.value = old ? old.s : ''; math_eqPop.hidden = false; math_eqSizeRow(); math_placeEq(); math_eqPreview(); if (old) drawInk(); drawLive(); math_eqIn.focus(); setTimeout(() => { if (math_eqSt) math_eqIn.focus(); }, 0);
 }
 function math_closeEq(place) {
@@ -4691,8 +4784,8 @@ const sci_vecSetHTML = fbd => `<label>Units</label>${sci_segBtns('data-scu', sci
   <label>Directions</label>${sci_segBtns('data-sca', [['std', '35° from →'], ['cmp', 'Compass: N 35° E']], S.sci.ang)}`;
 const sci_pop = k => {
   if (k === 'lab') return `<div class="ink"><label>Lab equipment</label><div class="sws">${sci_LAB_ORDER.map(q => `<button class="b shp" data-lab="${q}" aria-pressed="${S.sci.lab === q}">${sci_labIcon(q)}<span>${sci_LAB[q].n}</span></button>`).join('')}</div>${sci_segBtns('data-labon', [['1', 'With liquid or flame'], ['0', 'Empty']], S.sci.on ? '1' : '0')}<p class="note">Tap the page to place it. Resize it with Select. Tap it with this tool to set the level, color or a label.</p></div>`;
-  if (k === 'vec') return `<div class="ink"><label>New arrows are called</label><div class="seg">${sci_VEC_NAMES.map(([v, n]) => `<button class="b" data-scn="${v}" aria-pressed="${S.sci.nm === v}">${v ? `<i>${n}</i>` : n}</button>`).join('')}</div>${sci_vecSetHTML(false)}${sci_segBtns('data-scc', [['1', 'Show x and y parts'], ['0', 'Arrow only']], S.sci.comp ? '1' : '0')}<p class="note">Drag on the page to draw a vector. Settings change the arrows on this page too.</p></div>`;
-  if (k === 'fbd') return `<div class="ink">${sci_vecSetHTML(true)}<p class="note">Tap the page for a box with gravity and the normal force. Drag out from the box to add forces.</p></div>`;
+  if (k === 'vec') return `<div class="ink"><label>New arrows are called</label><div class="seg">${sci_VEC_NAMES.map(([v, n]) => `<button class="b" data-scn="${v}" aria-pressed="${S.sci.nm === v}">${v ? `<i>${n}</i>` : n}</button>`).join('')}</div>${sci_vecSetHTML(false)}${sci_segBtns('data-scc', [['1', 'Show x and y parts'], ['0', 'Arrow only']], S.sci.comp ? '1' : '0')}${col_row('vec')}<p class="note">Drag on the page to draw a vector. Settings change the arrows on this page too.</p></div>`;
+  if (k === 'fbd') return `<div class="ink">${sci_vecSetHTML(true)}${col_row('fbd')}<p class="note">Tap the page for a box with gravity and the normal force. Drag out from the box to add forces.</p></div>`;
   return `<div class="ink"><p class="note">Tap the page to place a data table. Tap a table with this tool to edit it.</p></div>`;
 };
 function sci_setting(key, val) { // applies to new arrows and to the arrows already on this page (scale only to new ones)
@@ -4717,8 +4810,8 @@ function sci_popClick(b) {
 }
 /* new objects */
 const viewMid = () => toPage(rect.left + W / 2, rect.top + H / 2);
-const sci_newVec = (a, b) => { const per = S.sci.per, s = INCH / per, L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { t: 'sci', k: 'vec', x: a[0], y: a[1], a: sci_roundTo(Math.atan2(a[1] - b[1], b[0] - a[0]), Math.PI / 180), m: sci_roundTo(L / s, sci_step(per)), s, per, u: S.sci.u, nm: S.sci.nm, sh: S.sci.sh, ang: S.sci.ang, comp: S.sci.comp, w: 2.4, fs: 14, c: isFx(S.col.pen) ? sci_INK : S.col.pen }; };
-const sci_newFbd = (x, y) => { const per = S.sci.per; return { t: 'sci', k: 'fbd', x, y, b: 54, s: INCH / per, per, u: S.sci.u, sh: S.sci.sh === 'mag' ? 'all' : S.sci.sh, ang: S.sci.ang, f: [{ a: -Math.PI / 2, m: per, n: 'F_g' }, { a: Math.PI / 2, m: per, n: 'F_N' }], net: false, w: 2.4, fs: 14, c: isFx(S.col.pen) ? sci_INK : S.col.pen }; };
+const sci_newVec = (a, b) => { const per = S.sci.per, s = INCH / per, L = Math.hypot(b[0] - a[0], b[1] - a[1]); return { t: 'sci', k: 'vec', x: a[0], y: a[1], a: sci_roundTo(Math.atan2(a[1] - b[1], b[0] - a[0]), Math.PI / 180), m: sci_roundTo(L / s, sci_step(per)), s, per, u: S.sci.u, nm: S.sci.nm, sh: S.sci.sh, ang: S.sci.ang, comp: S.sci.comp, w: 2.4, fs: 14, c: col_of('vec') }; };
+const sci_newFbd = (x, y) => { const per = S.sci.per; return { t: 'sci', k: 'fbd', x, y, b: 54, s: INCH / per, per, u: S.sci.u, sh: S.sci.sh === 'mag' ? 'all' : S.sci.sh, ang: S.sci.ang, f: [{ a: -Math.PI / 2, m: per, n: 'F_g' }, { a: Math.PI / 2, m: per, n: 'F_N' }], net: false, w: 2.4, fs: 14, c: col_of('fbd') }; };
 const sci_newLab = (x, y) => { const D = sci_LAB[S.sci.lab], st = { t: 'sci', k: 'lab', n: S.sci.lab, s: D.s, on: S.sci.on }; st.x = x - D.w * D.s / 200; st.y = y - D.s / 2; return st; };
 const sci_newDtab = (x, y) => ({ t: 'sci', k: 'dtab', id: 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1e4), x, y, fs: 13, tl: '', cols: ['Time (s)', 'Distance (m)'], rows: [['', ''], ['', ''], ['', ''], ['', ''], ['', '']], fit: S.sci.fit });
 /* hit testing for the science tools */
@@ -8675,7 +8768,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-012733';
+const core_BUILD = '20261210-202538';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
