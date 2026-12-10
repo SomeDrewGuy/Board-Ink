@@ -113,7 +113,14 @@ html{touch-action:manipulation}
 .sw i{width:32px;height:32px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
 .sw[aria-pressed=true] i{box-shadow:0 0 0 3px var(--tray),0 0 0 6px var(--ink)}
 .col_more i{background:conic-gradient(#e5484d,#ff9a1f,#ffd400,#2f9e44,#0a7cff,#7b3fc4,#e5484d);position:relative}.col_more i::after{content:'+';position:absolute;inset:6px;border-radius:50%;background:var(--tray);color:var(--ink);font:700 18px/20px system-ui,sans-serif;text-align:center}
-.col_grid{flex-basis:100%;display:grid;grid-template-columns:repeat(6,46px);gap:2px;padding-top:2px}.col_grid[hidden]{display:none}.ink.strip .col_grid{grid-template-columns:repeat(12,42px)}
+.col_more.col_cus i::after{background:var(--cc)}
+.col_pk{flex-basis:100%;display:flex;gap:12px;align-items:center;padding:6px 2px 2px}.ink.strip .sws.col_box{flex-wrap:wrap;max-width:520px}.col_box .sw{flex:none}.ink.strip .col_pk{flex-basis:100%}
+.ink .col_wheel,.ink.strip .col_wheel{width:180px;height:180px;flex:none;border-radius:50%;touch-action:none;cursor:crosshair}
+.col_side{display:grid;gap:8px;flex:1;min-width:150px}.col_prev{height:40px;border-radius:10px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.18)}
+.ink input.col_v,.ink.strip input.col_v{width:100%;height:32px;-webkit-appearance:none;appearance:none;background:transparent}.ink input.col_v::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#000,var(--hc))}.ink input.col_v::-moz-range-track{height:14px;border-radius:7px;background:linear-gradient(90deg,#000,var(--hc))}
+.ink input.col_v::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-7px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #16181b}.ink input.col_v::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid #16181b}
+.col_btns{display:flex;flex-wrap:wrap;gap:4px}.pop .col_btns .b{height:44px;min-width:0;flex-direction:row;padding:0 12px;font-size:14px;background:var(--tray2)}.pop .col_btns .b.col_go{background:var(--acc);color:#fff;font-weight:700}
+.col_slot i{box-shadow:0 0 0 3px var(--tray),0 0 0 6px var(--acc)!important}
 .sz i{width:var(--d);height:var(--d);background:var(--ink);box-shadow:none}
 .sz[aria-pressed=true]{background:var(--tray2)}
 .sz[aria-pressed=true] i{box-shadow:none}
@@ -997,12 +1004,9 @@ const fxBg = c => isFx(c) ? `conic-gradient(${palOf(c).concat(palOf(c)[0]).join(
    Anything already on the page: select it and tap the rainbow dot. Saved in localStorage boardInk.col. */
 const col_DEF = '#1a1a1a';
 const col_HI = [['#ffd400', 'Yellow'], ['#7ee04f', 'Green'], ['#ff6fb5', 'Pink'], ['#4fb8ff', 'Blue'], ['#ff9a1f', 'Orange'], ['#b07cff', 'Purple']];
-const col_MORE = [['#0b1f5c', 'Navy'], ['#0f5132', 'Forest green'], ['#7a1020', 'Maroon'], ['#5c3a1e', 'Brown'], ['#4a4f57', 'Dark gray'], ['#0f766e', 'Teal'],
-  ['#3b9bea', 'Sky blue'], ['#62b33a', 'Lime green'], ['#e84a8a', 'Pink'], ['#b8860b', 'Gold'], ['#8a9099', 'Gray'], ['#16b3c9', 'Turquoise'],
-  ['#4338ca', 'Indigo'], ['#c2189b', 'Magenta'], ['#ff6f61', 'Coral'], ['#ffb000', 'Amber'], ['#708238', 'Olive'], ['#a0522d', 'Rust'],
-  ['#9fd3ff', 'Light blue'], ['#b6f0a0', 'Light green'], ['#ffb3d1', 'Light pink'], ['#ffd8a8', 'Peach'], ['#d8c8ff', 'Lavender'], ['#c9ced6', 'Light gray']];
 const col_BLK = new Set(['#16181b', '#1a1a1a', '#000', '#000000', '#111', '#111111', '#222', '#222222']);
-const col_S = { t: {}, cus: [] };
+const col_S = { t: {}, q: {} }; // t: each tool's color; q: quick colors you set (pen = pen and every tool, hi = highlighter)
+let col_pk = null; // the open color wheel: { f, h, s, v, edit, slot }
 const col_ok = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 try {
   const v = JSON.parse(localStorage.getItem('boardInk.col') || 'null');
@@ -1010,34 +1014,40 @@ try {
     if (col_ok(v.pen) || (FX && v.pen === 'festive:' + FX.id)) S.col.pen = v.pen;
     if (col_ok(v.hi)) S.col.hi = v.hi;
     if (v.t && typeof v.t === 'object') for (const k of Object.keys(v.t)) if (col_ok(v.t[k])) col_S.t[k] = v.t[k];
-    if (Array.isArray(v.cus)) col_S.cus = v.cus.filter(col_ok).slice(0, 4);
+    if (v.q && typeof v.q === 'object') for (const k of ['pen', 'hi']) if (Array.isArray(v.q[k]) && v.q[k].length && v.q[k].every(col_ok)) col_S.q[k] = v.q[k].slice(0, 12);
   }
 } catch (_) { }
-const col_save = () => { try { localStorage.setItem('boardInk.col', JSON.stringify({ pen: S.col.pen, hi: S.col.hi, t: col_S.t, cus: col_S.cus })); } catch (_) { } };
+const col_save = () => { try { localStorage.setItem('boardInk.col', JSON.stringify({ pen: S.col.pen, hi: S.col.hi, t: col_S.t, q: col_S.q })); } catch (_) { } };
 const col_of = k => col_S.t[k] || col_DEF;
-const col_base = f => f === 'hi' ? col_HI : COLORS.map((c, i) => [c, NAMES[i]]);
-const col_name = c => (COLORS.includes(c) ? NAMES[COLORS.indexOf(c)] : (col_HI.concat(col_MORE).find(q => q[0] === c) || [, 'Your color'])[1]);
+const col_qk = f => f === 'hi' ? 'hi' : 'pen';
+const col_quick = f => col_S.q[col_qk(f)] || (f === 'hi' ? col_HI.map(q => q[0]) : COLORS.slice());
+const col_name = c => (COLORS.includes(c) ? NAMES[COLORS.indexOf(c)] : (col_HI.find(q => q[0] === c) || [, 'Custom color'])[1]);
 function col_cur(f) {
   if (f === 'pen') return S.col.pen; if (f === 'hi') return S.col.hi;
   if (f === 'sel') { const st = S.sel && S.sel.items[0]; return st ? (st.rc || (typeof st.c === 'string' ? st.c : col_DEF)) : col_DEF; }
   return col_of(f);
 }
-const col_sw = (c, cur, n) => `<button class="sw" data-cv="${c}" aria-pressed="${c === cur}" title="${n || col_name(c)}" aria-label="${n || col_name(c)}" style="--c:${c}"><i></i></button>`;
-// One color row: the usual swatches, your recent picks, festive ink (pen only), and "More colors" that opens a bigger grid.
-function col_row(f, open) {
-  const cur = col_cur(f), base = col_base(f), has = c => base.some(q => q[0] === c);
-  const extra = col_S.cus.filter(c => !has(c)); if (col_ok(cur) && !has(cur) && !extra.includes(cur)) extra.unshift(cur);
-  const fest = f === 'pen' && FX ? `<button class="sw fest" data-cv="festive:${FX.id}" aria-pressed="${S.col.pen === 'festive:' + FX.id}" title="${FX.n} ink: a new color each time you lift the pen (${FX.when})" aria-label="${FX.n} ink" style="--c:conic-gradient(${FX.c.concat(FX.c[0]).join(',')})"><i></i></button>` : '';
-  return `<div class="sws col_box" data-cfor="${f}">${base.map(q => col_sw(q[0], cur, q[1])).join('')}${extra.slice(0, 4).map(c => col_sw(c, cur)).join('')}${fest}<button class="sw col_more" data-cmore="1" aria-expanded="${!!open}" title="More colors" aria-label="More colors"><i></i></button>`
-    + `<div class="col_grid" ${open ? '' : 'hidden'}>${col_MORE.map(q => col_sw(q[0], cur, q[1])).join('')}</div></div>`;
+function col_hsv2hex(h, s2, v) { const f = n => { const k = (n + h / 60) % 6; return v - v * s2 * Math.max(0, Math.min(k, 4 - k, 1)); }; return '#' + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join(''); }
+function col_hex2hsv(c) { const r = parseInt(c.slice(1, 3), 16) / 255, g = parseInt(c.slice(3, 5), 16) / 255, b = parseInt(c.slice(5, 7), 16) / 255, M = Math.max(r, g, b), d = M - Math.min(r, g, b);
+  const h = d === 0 ? 0 : M === r ? 60 * (((g - b) / d) % 6) : M === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4); return { h: (h + 360) % 360, s: M ? d / M : 0, v: M }; }
+const col_pkHex = () => col_hsv2hex(col_pk.h, col_pk.s, col_pk.v);
+function col_pkFrom(c) { const q = col_ok(c) ? col_hex2hsv(c) : { h: 0, s: 1, v: 1 }; if (q.v < 0.2) { q.v = 1; q.s = q.s || 1; } col_pk.h = q.h; col_pk.s = q.s; col_pk.v = q.v; }
+// One color row: your quick colors, festive ink (pen only), and the rainbow button that opens the color wheel.
+function col_row(f) {
+  const cur = col_cur(f), Q = col_quick(f), pk = col_pk && col_pk.f === f ? col_pk : null, ed = pk && pk.edit, cus = col_ok(cur) && !Q.includes(cur);
+  const sw = (c, i) => `<button class="sw${ed && pk.slot === i ? ' col_slot' : ''}" data-cv="${c}" data-ci="${i}" aria-pressed="${!ed && c === cur}" title="${ed ? 'Change this quick color' : col_name(c)}" aria-label="${ed ? 'Change quick color ' + (i + 1) : col_name(c)}" style="--c:${c}"><i></i></button>`;
+  const fest = f === 'pen' && FX && !ed ? `<button class="sw fest" data-cv="festive:${FX.id}" aria-pressed="${S.col.pen === 'festive:' + FX.id}" title="${FX.n} ink: a new color each time you lift the pen (${FX.when})" aria-label="${FX.n} ink" style="--c:conic-gradient(${FX.c.concat(FX.c[0]).join(',')})"><i></i></button>` : '';
+  let h = `<div class="sws col_box" data-cfor="${f}">${Q.map(sw).join('')}${fest}<button class="sw col_more${cus ? ' col_cus' : ''}" data-cmore="1" aria-pressed="${cus && !pk}" aria-expanded="${!!pk}" title="Pick any color" aria-label="Pick any color" style="--cc:${cus ? cur : 'var(--tray)'}"><i></i></button>`;
+  if (pk) h += `<div class="col_pk"><canvas class="col_wheel" aria-label="Color wheel: drag to pick a color"></canvas><div class="col_side"><div class="col_prev" style="background:${col_pkHex()}"></div>
+    <input type="range" class="col_v" min="0" max="100" value="${Math.round(pk.v * 100)}" aria-label="Brightness" style="--hc:${col_hsv2hex(pk.h, pk.s, 1)}">
+    <div class="col_btns">${ed ? `<button class="b" data-cadd="1"${Q.length >= 12 ? ' disabled' : ''}>Add</button><button class="b" data-cdel="1"${Q.length <= 2 ? ' disabled' : ''}>Remove</button><button class="b" data-creset="1">Reset</button><button class="b col_go" data-cedit="0">Done</button>` : `<button class="b" data-cedit="1">Edit quick colors</button>`}</div>
+    <p class="note">${ed ? 'Tap a quick color, then pick its new color on the wheel. Reset puts back the original colors.' : 'Drag around the wheel. The slider sets how dark.'}</p></div></div>`;
+  return h + '</div>';
 }
-function col_mark() { pop.querySelectorAll('[data-cfor]').forEach(box => { const cur = col_cur(box.dataset.cfor); box.querySelectorAll('[data-cv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === cur)); }); }
-// A click on a swatch or "More colors" anywhere in a panel. Returns true when it handled it.
-function col_click(b) {
-  const box = b.closest('[data-cfor]'); if (!box) return false; const f = box.dataset.cfor;
-  if (b.dataset.cmore) { const g = box.querySelector('.col_grid'); g.hidden = !g.hidden; b.setAttribute('aria-expanded', !g.hidden); popIdle(4000); return true; }
-  const c = b.dataset.cv; if (!c) return false;
-  if (!isFx(c) && !col_base(f).some(q => q[0] === c) && !COLORS.includes(c)) col_S.cus = [c, ...col_S.cus.filter(q => q !== c)].slice(0, 4);
+function col_mark() { pop.querySelectorAll('[data-cfor]').forEach(box => { if (col_pk && col_pk.edit && col_pk.f === box.dataset.cfor) return; const cur = col_cur(box.dataset.cfor); box.querySelectorAll('[data-cv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.cv === cur)); }); }
+function col_redraw(f) { const box = pop.querySelector(`[data-cfor="${f}"]`); if (box) box.outerHTML = col_row(f); col_wheelDraw(); }
+// Use color c for f (pen, highlighter, a tool, or what's selected).
+function col_set(f, c) {
   if (f === 'sel') col_recolor(c);
   else if (f === 'pen' || f === 'hi') pickColor(c, f === 'hi');
   else {
@@ -1046,8 +1056,42 @@ function col_click(b) {
     if (f === 'eq' && math_eqSt) { math_eqSt.c = c; drawLive(); }
     syncBar(); drawTools(); popIdle(900);
   }
-  col_save(); const open = !box.querySelector('.col_grid').hidden && !col_MORE.some(q => q[0] === c); box.outerHTML = col_row(f, open); return true;
+  col_save();
 }
+// A wheel pick: in edit mode it changes the chosen quick color too.
+function col_pickDone() {
+  const f = col_pk.f, c = col_pkHex();
+  if (col_pk.edit && col_pk.slot >= 0) { const Q = col_quick(f).slice(); Q[col_pk.slot] = c; col_S.q[col_qk(f)] = Q; }
+  col_set(f, c); col_redraw(f);
+}
+// A click on a swatch or a wheel button anywhere in a panel. Returns true when it handled it.
+function col_click(b) {
+  const box = b.closest('[data-cfor]'); if (!box) return false; const f = box.dataset.cfor, Q = col_quick(f), k = col_qk(f);
+  if (b.dataset.cmore) { col_pk = col_pk && col_pk.f === f ? null : { f, edit: false, slot: -1 }; if (col_pk) col_pkFrom(col_cur(f)); col_redraw(f); popIdle(10000); return true; }
+  if (b.dataset.cedit) { col_pk.edit = b.dataset.cedit === '1'; col_pk.slot = col_pk.edit ? Math.max(0, Q.indexOf(col_cur(f))) : -1; if (col_pk.edit) col_pkFrom(Q[col_pk.slot]); col_redraw(f); return true; }
+  if (b.dataset.cadd) { if (Q.length < 12) { col_S.q[k] = [...Q, col_pkHex()]; col_pk.slot = Q.length; col_save(); } col_redraw(f); return true; }
+  if (b.dataset.cdel) { if (Q.length > 2 && col_pk.slot >= 0) { col_S.q[k] = Q.filter((_, i) => i !== col_pk.slot); col_pk.slot = Math.min(col_pk.slot, Q.length - 2); col_pkFrom(col_S.q[k][col_pk.slot]); col_save(); } col_redraw(f); return true; }
+  if (b.dataset.creset) { delete col_S.q[k]; col_pk.slot = 0; col_pkFrom(col_quick(f)[0]); col_save(); col_redraw(f); toast('Quick colors are back to the originals.'); return true; }
+  const c = b.dataset.cv; if (!c) return false;
+  if (col_pk && col_pk.f === f && col_pk.edit) { col_pk.slot = +b.dataset.ci; col_pkFrom(c); col_redraw(f); return true; }
+  if (col_pk && col_pk.f === f) col_pk = null;
+  col_set(f, c); col_redraw(f); return true;
+}
+// The wheel: hue goes around, color strength grows outward, the slider sets brightness.
+function col_wheelDraw() {
+  const cv = pop.querySelector('.col_wheel'); if (!cv || !col_pk) return;
+  const css = cv.clientWidth || 180, d = Math.round(css * Math.min(2, devicePixelRatio || 1)); if (cv.width !== d) { cv.width = cv.height = d; }
+  const x = cv.getContext('2d'), R = d / 2, img = x.createImageData(d, d), A = img.data, v = col_pk.v;
+  for (let j = 0; j < d; j++) for (let i = 0; i < d; i++) { const dx = i + 0.5 - R, dy = j + 0.5 - R, r = Math.hypot(dx, dy) / R; if (r > 1) continue;
+    const c = col_hsv2hex((Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360, r, v), o = (j * d + i) * 4; A[o] = parseInt(c.slice(1, 3), 16); A[o + 1] = parseInt(c.slice(3, 5), 16); A[o + 2] = parseInt(c.slice(5, 7), 16); A[o + 3] = r > 0.985 ? Math.round((1 - r) / 0.015 * 255) : 255; }
+  x.putImageData(img, 0, 0);
+  const a = col_pk.h * Math.PI / 180, mx = R + Math.cos(a) * col_pk.s * R, my = R + Math.sin(a) * col_pk.s * R, mr = d * 0.045;
+  x.lineWidth = d * 0.014; x.strokeStyle = '#fff'; x.beginPath(); x.arc(mx, my, mr, 0, TAU); x.stroke(); x.strokeStyle = '#16181b'; x.lineWidth = d * 0.007; x.beginPath(); x.arc(mx, my, mr + d * 0.011, 0, TAU); x.stroke();
+  const pv = pop.querySelector('.col_prev'); if (pv) pv.style.background = col_pkHex();
+  const sl = pop.querySelector('.col_v'); if (sl) sl.style.setProperty('--hc', col_hsv2hex(col_pk.h, col_pk.s, 1));
+}
+function col_wheelAt(e) { const cv = e.target.closest('.col_wheel'), r = cv.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+  col_pk.h = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360; col_pk.s = Math.min(1, Math.hypot(dx, dy) / (r.width / 2)); col_wheelDraw(); }
 // Recolor what's selected. Parts-drawn objects (graphs, kits, stamps…) keep their colored bits; only the black turns.
 function col_paintObj(st, c) {
   const n = { ...st }; delete n._pp; delete n._bb; delete n._tl; delete n._ink; delete n._rcp;
@@ -1070,7 +1114,7 @@ function col_tint(st, P) {
 }
 // The color dot on a selection opens this, near where you tapped.
 function col_selOpen(e) {
-  if (!S.sel) return; popFor = null; popAuto = true; popWait = false; pop.classList.remove('wide');
+  if (!S.sel) return; col_pk = null; popFor = null; popAuto = true; popWait = false; pop.classList.remove('wide');
   pop.innerHTML = `<div class="ink">${col_row('sel')}<p class="note">Changes the color of what’s selected. Colored parts of graphs and diagrams keep their colors.</p></div>`; pop.hidden = false;
   const pw = pop.offsetWidth, ph = pop.offsetHeight, up = e.clientY - 30 - ph > 8;
   pop.style.left = clamp(e.clientX - pw / 2, 8, innerWidth - pw - 8) + 'px';
@@ -1130,9 +1174,16 @@ const TIPS = { rand: 'Dice, coin and spinner: tap the page to place one, tap it 
 
 /* ---------- popovers, toast, modal ---------- */
 const pop = $('pop'); let popFor = null, popAuto = false, popT = 0, popHold = false, popWait = false; // popWait: Shapes stays open until a shape is picked
+// color wheel dragging (see col_ above)
+pop.addEventListener('pointerdown', e => { if (!col_pk || !e.target.closest('.col_wheel')) return; e.preventDefault(); e.target.setPointerCapture(e.pointerId); col_pk.drag = e.pointerId; col_wheelAt(e); });
+pop.addEventListener('pointermove', e => { if (col_pk && col_pk.drag === e.pointerId) col_wheelAt(e); });
+const col_wheelUp = e => { if (!col_pk || col_pk.drag !== e.pointerId) return; col_pk.drag = null; col_pickDone(); };
+pop.addEventListener('pointerup', col_wheelUp); pop.addEventListener('pointercancel', col_wheelUp);
+pop.addEventListener('input', e => { if (col_pk && e.target.classList.contains('col_v')) { col_pk.v = e.target.value / 100; col_wheelDraw(); } });
+pop.addEventListener('change', e => { if (col_pk && e.target.classList.contains('col_v')) col_pickDone(); });
 // Tool panels (pen, highlighter, shapes) close on their own: soon after a pick, after a few idle
 // seconds, or the moment you touch the page.
-function popIdle(ms) { clearTimeout(popT); if (popWait) return; if (popAuto && !pop.hidden) popT = setTimeout(() => { if (!popHold) closePop(); }, ms); }
+function popIdle(ms) { clearTimeout(popT); if (popWait) return; if (col_pk) ms = Math.max(ms, 10000); if (popAuto && !pop.hidden) popT = setTimeout(() => { if (!popHold) closePop(); }, ms); }
 pop.addEventListener('pointerdown', () => { popHold = true; clearTimeout(popT); });
 addEventListener('pointerup', () => { if (popHold) { popHold = false; popIdle(2500); } });
 addEventListener('pointercancel', () => { if (popHold) { popHold = false; popIdle(2500); } });
@@ -1146,7 +1197,7 @@ function togglePop(btn, fill, after, auto) {
   pop.style.bottom = (innerHeight - r.top + 8) + 'px';
 }
 function unwide() { if (!pop.classList.contains('wide')) return; pop.classList.remove('wide'); requestAnimationFrame(() => { const r = $('bMore').getBoundingClientRect(), pw = pop.offsetWidth; pop.style.left = clamp(r.left + r.width / 2 - pw / 2, 8, innerWidth - pw - 8) + 'px'; }); }
-function closePop() { popWait = false; pop.hidden = true; popFor = null; clearTimeout(popT); popHold = false; }
+function closePop() { col_pk = null; popWait = false; pop.hidden = true; popFor = null; clearTimeout(popT); popHold = false; }
 const PLANES = [{ id: 'q4-10', n: '−10 to 10', x: [-10, 10], y: [-10, 10] }, { id: 'q4-5', n: '−5 to 5', x: [-5, 5], y: [-5, 5] }, { id: 'q4-20', n: '−20 to 20', x: [-20, 20], y: [-20, 20] }, { id: 'q1-10', n: '0 to 10', x: [0, 10], y: [0, 10] }, { id: 'q1-20', n: '0 to 20', x: [0, 20], y: [0, 20] }, { id: 'wide', n: '−10 to 10 by −6 to 6', x: [-10, 10], y: [-6, 6] }];
 const planeIcon = P => `<svg viewBox="0 0 24 24" aria-hidden="true">${P.x[0] < 0 ? '<path d="M12 3v18M3 12h18"/>' : '<path d="M5 3v16h16"/>'}<path d="${P.x[0] < 0 ? 'M7.5 5v14M16.5 5v14M5 7.5h14M5 16.5h14' : 'M10 3v16M15 3v16M5 9h16M5 14h16'}" stroke-width="1" opacity=".55"/></svg>`;
 const planePop = () => PLANES.map(P => `<button class="b" data-plane="${P.id}" aria-pressed="${S.plane.p === P.id}">${planeIcon(P)}<span>${P.n}</span></button>`).join('') +
@@ -1203,6 +1254,7 @@ pop.addEventListener('pointerup', czEnd); pop.addEventListener('pointercancel', 
 pop.onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (col_click(b)) return;
+  col_pk = null; // any other pick: the panel closes on its usual timer again
   if (b.dataset.msec) { const sc = pop.querySelector('.mscroll'), c = sc && sc.querySelectorAll('.mcol')[+b.dataset.msec]; if (c) sc.scrollTo({ left: c.offsetLeft - 4, behavior: 'smooth' }); return; }
   if (sci_popClick(b)) return;
   if (b.dataset.finger) { finger = b.dataset.finger; try { localStorage.setItem('boardInk.finger', finger); } catch (_) { } pop.querySelectorAll('[data-finger]').forEach(x => x.setAttribute('aria-pressed', x.dataset.finger === finger)); const n = b.parentNode.nextElementSibling; if (n) n.textContent = fingerNote(); popIdle(2500); return; }
@@ -8782,7 +8834,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-205727';
+const core_BUILD = '20261210-211257';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
