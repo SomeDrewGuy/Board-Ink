@@ -1,0 +1,31 @@
+name: I wish it could...
+description: Ideas for new tools or ways to make Board Ink better for your class.
+title: "[Wish] "
+labels: ["wish"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every idea helps, big or small. Dream away.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What do you wish Board Ink could do?
+      placeholder: "I wish I could drop a timer on the board that the whole class can see."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would you use it in class?
+      description: Walk us through a lesson where this would help.
+  - type: input
+    id: subject
+    attributes:
+      label: What do you teach?
+      placeholder: "8th grade science, Algebra 1, AP Bio..."
+  - type: textarea
+    id: pics
+    attributes:
+      label: Example or sketch (optional)
+      description: A photo, a screenshot of another tool, or a quick sketch on paper all work.
