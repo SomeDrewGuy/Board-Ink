@@ -166,7 +166,7 @@ html{touch-action:manipulation}
 #netBar button{min-height:40px;padding:0 12px;border:0;border-radius:8px;background:#3a3f47;color:#fff;font:inherit;cursor:pointer}
 #netBar #netOpen{background:#ff4f00;font-weight:700}
 #netU{width:220px;accent-color:#ff4f00}
-#eqPop{position:absolute;z-index:6;display:grid;gap:7px;padding:10px;background:rgba(22,24,27,.95);color:#fff;border-radius:16px;font-size:15px;box-shadow:0 8px 26px rgba(0,0,0,.4);touch-action:none;width:min(560px,92vw);box-sizing:border-box}
+#eqPop{position:absolute;z-index:6;display:grid;gap:7px;padding:10px;background:rgba(22,24,27,.95);color:#fff;border-radius:16px;font-size:15px;box-shadow:0 8px 26px rgba(0,0,0,.4);touch-action:none;width:min(760px,92vw);box-sizing:border-box}
 #eqPop .eq-row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 #eqIn{flex:1;min-width:0;height:46px;border:2px solid #ff4f00;border-radius:10px;padding:0 10px;font:20px 'Atkinson Hyperlegible',system-ui,sans-serif;outline:none;background:#fff;color:#16181b}
 #eqPop #eqPv{position:static;inset:auto;width:100%;height:96px;background:#fff;border-radius:10px;display:block;pointer-events:none}
@@ -174,6 +174,19 @@ html{touch-action:manipulation}
 #eqPop button[aria-pressed=true]{background:#ff4f00}
 #eqPop #eqOk{background:#ff4f00;padding:0 16px}
 #eqPop .eq-tip{opacity:.7;font-size:13px;margin-left:auto}
+#math_eqRec[hidden]{display:none}
+#eqPop #math_eqRec{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}
+#math_eqRec .eq-rc{flex:none}
+#eqPop.eq-cmp #eqPv{height:62px}
+#eqPop.eq-cmp button{min-height:38px}
+#eqPop.eq-cmp{gap:6px;padding:8px}
+#math_eqRec .eq-rl{font-size:13px;opacity:.7;margin-right:2px;flex:none}
+#math_eqRec .eq-rc{display:flex;align-items:stretch;background:#fff;border-radius:9px;overflow:hidden;box-shadow:inset 0 0 0 2px #3a3f47}
+#math_eqRec .eq-rc.pin{box-shadow:inset 0 0 0 2px #ff4f00}
+#eqPop #math_eqRec .eq-rc button{background:#fff;border-radius:0;padding:0 6px;min-height:46px}
+#eqPop #math_eqRec .eq-rc button[data-eqpin]{min-width:30px;padding:0 4px;color:#8a929c;font-size:17px;border-left:1px solid #e3e6ea}
+#eqPop #math_eqRec .eq-rc.pin button[data-eqpin]{color:#ff4f00}
+#eqPop #math_eqRec canvas{position:static;inset:auto;display:block;pointer-events:none;background:none}
 #plBar{position:absolute;z-index:4;display:grid;gap:6px;padding:8px 10px;background:rgba(22,24,27,.94);color:#fff;border-radius:14px;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.35);touch-action:none}
 #plBar .pl-row{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap}
 #plBar .pl-l{opacity:.75;margin:0 4px 0 8px}
@@ -691,7 +704,7 @@ input[type=range]:focus-visible{outline:3px solid var(--acc);outline-offset:2px;
       <div class="pl-row" id="plXf"><span class="pl-l">Reflect</span><button data-xf="rx">x-axis</button><button data-xf="ry">y-axis</button><button data-xf="rd">y = x</button><button data-xf="re">y = −x</button><span class="pl-l">Rotate</span><button data-xf="r90">90°</button><button data-xf="r180">180°</button><button data-xf="r270">270°</button></div>
       <div class="pl-row" id="plXf2"><span class="pl-l">Translate</span><input id="plT" placeholder="3, −2" aria-label="Translate by"><button data-xf="tr">Move</button><span class="pl-l">Dilate ×</span><input id="plK" placeholder="2" aria-label="Scale factor"><button data-xf="dl">Dilate</button><button id="plUndo1" title="Remove the last image">Remove last</button></div>
     </div>
-    <div id="eqPop" hidden><div class="eq-row"><input id="eqIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Equation" placeholder="(x+1)/2   x^2   sqrt(x)"><button id="eqOk">Place</button><button id="eqX" aria-label="Cancel">✕</button></div><canvas id="eqPv"></canvas><div class="eq-row" id="eqKeys"></div><div class="eq-row" id="eqSz"></div></div>
+    <div id="eqPop" hidden><div class="eq-row"><input id="eqIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Equation" placeholder="(x+1)/2   x^2   sqrt(x)"><button id="eqOk">Place</button><button id="eqX" aria-label="Cancel">✕</button></div><canvas id="eqPv"></canvas><div class="eq-row" id="math_eqRec" hidden></div><div class="eq-row" id="eqKeys"></div><div class="eq-row" id="eqSz"></div></div>
     <div id="lbPanel" hidden></div><div id="fbPanel" hidden></div>
     <div id="chem" hidden><div class="ch-head" id="chHead"><div class="ch-tabs" id="chTabs"></div><button id="chX" aria-label="Close">×</button></div><div id="chBody"></div></div><div id="lbPill" hidden><button id="lbOpen"><b>Lengths &amp; labels</b></button><button id="lbNet2" hidden>Net</button></div>
     <div id="lbPop" hidden><input id="lbEd" autocomplete="off" spellcheck="false" aria-label="Side length" placeholder="5"><div id="lbMk"></div></div>
@@ -1656,6 +1669,8 @@ const math_EQ_FN = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'sin',
 const math_EQ_SP = ['sqrt', 'root', 'abs'];
 const math_EQ_WORDS = [...Object.keys(math_EQ_W), ...math_EQ_FN, ...math_EQ_SP].sort((a, b) => b.length - a.length);
 const math_EQ_OPS = '+−=<>≤≥≠±∓×÷·→≈';
+// big operators (Drew, Dec 12): int/iint/iiint/oint/sum/prod as whole words (so "print" or "assume" stay letters), or the symbols themselves
+const math_EQ_BIG = { int: 'int', iint: 'iint', iiint: 'iiint', oint: 'oint', sum: 'sum', prod: 'prod', '∫': 'int', '∬': 'iint', '∭': 'iiint', '∮': 'oint', '∑': 'sum', '∏': 'prod' };
 function math_eqTok(src) {
   const s = src.replace(/<=/g, '≤').replace(/>=/g, '≥').replace(/!=/g, '≠').replace(/\+-/g, '±').replace(/-\+/g, '∓').replace(/->/g, '→').replace(/\*/g, '·').replace(/-/g, '−').replace(/√/g, ' sqrt'), T = [];
   for (let i = 0; i < s.length;) {
@@ -1664,13 +1679,15 @@ function math_eqTok(src) {
     if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(s[i + 1] || ''))) { const m = /^[0-9]*\.?[0-9]*/.exec(s.slice(i))[0]; T.push({ k: 'n', s: m }); i += m.length; continue; }
     if (/[A-Za-z]/.test(c)) {
       const run = /^[A-Za-z]+/.exec(s.slice(i))[0]; let j = 0;
+      if (math_EQ_BIG[run] || run === 'det') { T.push(run === 'det' ? { k: 'det', s: 'det' } : { k: 'big', s: math_EQ_BIG[run] }); i += run.length; continue; }
       while (j < run.length) { const r = run.slice(j), w = math_EQ_WORDS.find(w => r.startsWith(w));
         if (w) { T.push(math_EQ_W[w] ? { k: 'v', s: math_EQ_W[w] } : math_EQ_SP.includes(w) ? { k: 'sp', s: w } : { k: 'fn', s: w }); j += w.length; }
         else { T.push({ k: 'v', s: r[0], it: 1 }); j++; } }
       i += run.length; continue;
     }
     if (math_EQ_OPS.includes(c)) { T.push({ k: 'o', s: c }); i++; continue; }
-    if ('^_/()[]{},|'.includes(c)) { T.push({ k: c, s: c }); i++; continue; }
+    if (math_EQ_BIG[c]) { T.push({ k: 'big', s: math_EQ_BIG[c] }); i++; continue; }
+    if ('^_/()[]{},|;'.includes(c)) { T.push({ k: c, s: c }); i++; continue; }
     T.push({ k: 'v', s: c }); i++;
   }
   return T;
@@ -1684,6 +1701,7 @@ function math_eqParse(src) {
       if (T[i].k === '/') { i++; const num = c.pop() || { t: 'row', c: [] }; c.push({ t: 'frac', n: strip(num), d: strip(scripted(stop)) }); continue; }
       c.push(scripted(stop));
     }
+    math_eqMarkD(c);
     return c;
   }
   function scripted(stop) {
@@ -1702,9 +1720,15 @@ function math_eqParse(src) {
     if (t.k === '^' || t.k === '_') return { t: 'row', c: [] };
     i++;
     if (t.k === '(') { const b = row([')']); close(')'); return { t: 'par', l: '(', r: ')', b }; }
-    if (t.k === '[') { const b = row([']']); close(']'); return { t: 'par', l: '[', r: ']', b }; }
+    if (t.k === '[') { const m = mat(); if (m) return m; const b = row([']']); close(']'); return { t: 'par', l: '[', r: ']', b }; }
+    if (t.k === 'big') return big(t.s);
+    if (t.k === 'det') {
+      if (peek() && peek().k === '[') { const m = atom(stop); if (m.t === 'mat') { m.l = m.r = '|'; return m; } return { t: 'row', c: [{ t: 'tx', s: 'det', fn: 1 }, m] }; }
+      if (peek() && peek().k === '(' && T[i + 1] && T[i + 1].k === '[') { i++; const m = atom(stop); if (m.t === 'mat' && (!peek() || peek().k === ')')) { close(')'); m.l = m.r = '|'; return m; } const b = [m, ...row([')'])]; close(')'); return { t: 'row', c: [{ t: 'tx', s: 'det', fn: 1 }, { t: 'par', l: '(', r: ')', b }] }; }
+      return { t: 'tx', s: 'det', fn: 1 };
+    }
     if (t.k === '{') { const b = row(['}']); close('}'); return { t: 'row', c: b }; }
-    if (t.k === '|') { const b = row(['|']); close('|'); return { t: 'par', l: '|', r: '|', b }; }
+    if (t.k === '|') { const b = row(['|']); close('|'); if (b.length === 1 && b[0].t === 'mat') { b[0].l = b[0].r = '|'; return b[0]; } return { t: 'par', l: '|', r: '|', b }; }
     if (t.k === 'sp') {
       if (t.s === 'root' && peek() && peek().k === '(') { i++; const idx = row([',', ')']); close(','); const b = row([')']); close(')'); return { t: 'sqrt', b, idx }; }
       if (peek() && peek().k === '(') { i++; const b = row([')']); close(')'); return t.s === 'abs' ? { t: 'par', l: '|', r: '|', b } : { t: 'sqrt', b }; }
@@ -1715,9 +1739,57 @@ function math_eqParse(src) {
     if (t.k === ',') return { t: 'tx', s: ',', cm: 1 };
     return { t: 'tx', s: t.s, it: t.it };
   }
+  // matrix, just after its opening [ : [[1,2],[3,4]] (rows in their own brackets) or [1,2;3,4] (rows split by ;). null = not a matrix
+  function mat() {
+    if (peek() && peek().k === '[') {
+      const rows = [];
+      while (peek() && peek().k === '[') { i++; rows.push(cells([']'])); close(']'); if (peek() && peek().k === ',' && T[i + 1] && T[i + 1].k === '[') i++; }
+      close(']'); return { t: 'mat', rows, l: '[', r: ']' };
+    }
+    let d = 0, semi = false;
+    for (let j = i; j < T.length; j++) { const k = T[j].k; if ('([{'.includes(k)) d++; else if (')}'.includes(k) || k === ']') { if (!d) break; d--; } else if (k === ';' && !d) { semi = true; break; } }
+    if (!semi) return null;
+    const rows = []; for (;;) { rows.push(cells([']', ';'])); if (peek() && peek().k === ';') { i++; continue; } break; }
+    close(']'); return { t: 'mat', rows, l: '[', r: ']' };
+  }
+  function cells(stop) { const r = []; for (;;) { r.push(row([',', ...stop])); if (peek() && peek().k === ',') { i++; continue; } break; } return r; }
+  // big operator: int(a, b, x^2) / sum(1, 10, n^2) (1 part = no limits, 2 = lower only), or int_0^1 x^2 dx with the body following in the line
+  function big(k) {
+    let lo = null, hi = null, b = null;
+    if (peek() && peek().k === '(') {
+      const at = i; i++; const a = cells([')']); close(')');
+      // a dx typed after the bracket: "iint (x/y) dx dy" is the body in brackets, not int(...) with its own dx
+      const dAfter = peek() && peek().k === 'v' && peek().s === 'd' && T[i + 1] && T[i + 1].k === 'v' && T[i + 1].it;
+      if (dAfter && a.length === 1) { i = at; return { t: 'big', k, lo, hi, b }; }
+      if (a.length === 1) b = a[0]; else if (a.length === 2) { lo = a[0]; b = a[1]; } else { lo = a[0]; hi = a[1]; b = a.slice(2).reduce((r, x, j) => j ? [...r, { t: 'tx', s: ',', cm: 1 }, ...x] : x, []); }
+      if (k === 'sum' || k === 'prod') lo = math_eqIdx(lo, b);
+      else if (!dAfter) b = math_eqDx(b);
+      else return { t: 'big', k, lo, hi, b, nodx: 1 };
+    } else {
+      while (peek() && (peek().k === '^' || peek().k === '_')) { const s = T[i++].k; const a = peek() && peek().k === 'o' && '−+±'.includes(peek().s) ? [{ t: 'op', s: T[i++].s }, atom([])] : [strip(atom([]))]; if (s === '^') hi = a; else lo = a; }
+    }
+    return { t: 'big', k, lo, hi, b };
+  }
   const out = row([]);
   while (i < T.length) { out.push({ t: 'tx', s: T[i].s }); i++; out.push(...row([])); }
   return out;
+}
+// the d in "dx" after an integral is upright with a little space before it; a function-style integral with no dx gets one
+function math_eqMarkD(c) {
+  const k = c.findIndex(n => n.t === 'big' && n.k !== 'sum' && n.k !== 'prod' && (!n.b || n.nodx)); if (k < 0) return;
+  for (let j = c.length - 2; j > k; j--) if (c[j].t === 'tx' && c[j].s === 'd' && c[j + 1].t === 'tx' && c[j + 1].it && c[j + 1].s.length === 1) c[j] = { t: 'tx', s: 'd', dd: 1 };
+}
+function math_eqVars(b, out = new Set()) { for (const n of b || []) { if (!n) continue; if (n.t === 'tx' && n.it) out.add(n.s); for (const k of ['b', 'c', 'n', 'd', 'sup', 'sub']) { const v = n[k]; if (Array.isArray(v)) math_eqVars(v, out); else if (v && typeof v === 'object') math_eqVars([v], out); } } return out; }
+function math_eqDx(b) {
+  b = b || []; const L = b.length;
+  if (L >= 2 && b[L - 2].t === 'tx' && b[L - 2].s === 'd' && b[L - 1].t === 'tx' && b[L - 1].it) return [...b.slice(0, L - 2), { t: 'tx', s: 'd', dd: 1 }, b[L - 1]];
+  if (!L) return b; const V = math_eqVars(b), v = ['x', 't', 'θ', 'u', 'y', 'r', 's'].find(q => V.has(q)) || 'x';
+  return [...b, { t: 'tx', s: 'd', dd: 1 }, { t: 'tx', s: v, it: v !== 'θ' }];
+}
+// sum(1, 10, n^2): the lower limit gets "n =" when it doesn't say which letter counts
+function math_eqIdx(lo, b) {
+  if (!lo || !lo.length || lo.some(n => n.t === 'op' && n.s === '=')) return lo;
+  const V = math_eqVars(b), v = ['n', 'k', 'i', 'j', 'm', 'r'].find(q => V.has(q)); return v ? [{ t: 'tx', s: v, it: 1 }, { t: 'op', s: '=' }, ...lo] : lo;
 }
 function math_eqLayout(src, base) {
   const ft = (fs, it) => `${it ? 'italic ' : ''}${fs}px Helvetica, Arial, sans-serif`;
@@ -1758,6 +1830,8 @@ function math_eqLayout(src, base) {
       };
       return { w: pw * 2 + B.w, a: -top, d: bot, ops: [side(0, 1), ...sh(B, pw, 0), side(pw + B.w, -1)] };
     }
+    if (n.t === 'mat') return math_eqMat(n, fs, rowB, sh);
+    if (n.t === 'big') return math_eqBig(n, fs, rowB, sh, sm);
     return { w: 0, a: fs * 0.72, d: fs * 0.22, ops: [] };
   }
   function rowB(c, fs) {
@@ -1765,6 +1839,8 @@ function math_eqLayout(src, base) {
     c.forEach((n, i) => {
       const prev = c[i - 1], unary = n.t === 'op' && '−+±∓'.includes(n.s) && (!prev || prev.t === 'op' || (prev.t === 'tx' && prev.cm)), pad = n.t === 'op' && !unary ? fs * (fs < base * 0.8 ? 0.12 : 0.22) : 0;
       if (prev && prev.t === 'tx' && prev.fn && !(n.t === 'par')) x += fs * 0.14;
+      if (n.t === 'tx' && n.dd && prev) x += fs * 0.18;
+      if (prev && prev.t === 'big' && !prev.b) x += fs * 0.06;
       const B = lay(n, fs); x += pad; ops.push(...sh(B, x, 0)); x += B.w + pad; a = Math.max(a, B.a); d = Math.max(d, B.d);
       if (n.t === 'tx' && n.cm) x += fs * 0.22;
     });
@@ -1772,14 +1848,75 @@ function math_eqLayout(src, base) {
   }
   return rowB(math_eqParse(src), base);
 }
+// a bracket pair around a laid-out box B (matrices): [ ], ( ), | |
+function math_eqFence(B, l, r, fs, sh) {
+  const lw = Math.max(0.8, fs * 0.065), top = -B.a - fs * 0.08, bot = B.d + fs * 0.08, h = bot - top, pw = fs * 0.3 + h * 0.02;
+  const side = (x0, dir, ch) => {
+    if (ch === '|') { const o = x0 + pw / 2; return { k: 'l', p: [[o, top], [o, bot]], w: lw }; }
+    if (ch === '[') { const o = x0 + (dir > 0 ? pw * 0.3 : pw * 0.7), e = x0 + (dir > 0 ? pw * 0.85 : pw * 0.15); return { k: 'p', p: [[e, top], [o, top], [o, bot], [e, bot]], w: lw }; }
+    const p = []; for (let k = 0; k <= 16; k++) { const t = k / 16, bow = Math.sin(Math.PI * t) * pw * 0.55; p.push([x0 + (dir > 0 ? pw * 0.8 - bow : pw * 0.2 + bow), top + t * h]); } return { k: 'p', p, w: lw };
+  };
+  return { w: pw * 2 + B.w, a: -top, d: bot, ops: [side(0, 1, l), ...sh(B, pw, 0), side(pw + B.w, -1, r === ']' ? '[' : r)] };
+}
+// matrix: cells centered in aligned columns, rows spaced evenly, centered on the math axis (Drew, Dec 12)
+function math_eqMat(n, fs, rowB, sh) {
+  const R = n.rows.map(r => r.map(c => rowB(c, fs))), nc = Math.max(1, ...R.map(r => r.length)), cw = Array(nc).fill(0);
+  R.forEach(r => r.forEach((B, j) => { cw[j] = Math.max(cw[j], B.w, fs * 0.5); }));
+  const ra = R.map(r => Math.max(fs * 0.72, ...r.map(B => B.a))), rd = R.map(r => Math.max(fs * 0.22, ...r.map(B => B.d)));
+  const gx = fs * 0.9, gy = fs * 0.32, pad = fs * 0.12, Ht = ra.reduce((a, v, k) => a + v + rd[k], 0) + gy * (R.length - 1), top = -fs * 0.3 - Ht / 2, ops = [];
+  let y = top; R.forEach((r, k) => { y += ra[k]; let x = pad; for (let j = 0; j < nc; j++) { const B = r[j]; if (B) ops.push(...sh(B, x + (cw[j] - B.w) / 2, y)); x += cw[j] + gx; } y += rd[k] + gy; });
+  const W = cw.reduce((a, v) => a + v, 0) + gx * (nc - 1) + pad * 2;
+  return math_eqFence({ w: W, a: -top, d: top + Ht, ops }, n.l, n.r, fs, sh);
+}
+// big operators: a drawn ∫ (filled, thick in the middle, round ends), ∬ ∭ ∮, Σ and Π, with limits
+function math_eqInt(x0, top, h, fs) {
+  const W = h * 0.36, lw = Math.max(0.7, fs * 0.05), N = 40, pts = [];
+  const bz = (a, b, c, d, t) => { const u = 1 - t; return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]; };
+  const P0 = [x0 + W * 0.97, top + h * 0.09], P1 = [x0 + W * 0.9, top - h * 0.02], P2 = [x0 + W * 0.62, top - h * 0.03], P3 = [x0 + W * 0.56, top + h * 0.2];
+  const Q1 = [x0 + W * 0.5, top + h * 0.45], Q2 = [x0 + W * 0.5, top + h * 0.55], Q3 = [x0 + W * 0.44, top + h * 0.8];
+  const R1 = [x0 + W * 0.38, top + h * 1.03], R2 = [x0 + W * 0.1, top + h * 1.02], R3 = [x0 + W * 0.03, top + h * 0.91];
+  for (let k = 0; k <= N; k++) { const t = k / N; pts.push(t < 0.25 ? bz(P0, P1, P2, P3, t / 0.25) : t < 0.75 ? bz(P3, Q1, Q2, Q3, (t - 0.25) / 0.5) : bz(Q3, R1, R2, R3, (t - 0.75) / 0.25)); }
+  const L = [], Rt = [], wid = t => lw * 0.5 + lw * 1.25 * Math.pow(Math.sin(Math.PI * t), 1.6);
+  pts.forEach((q, k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(N, k + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, w = wid(k / N); L.push([q[0] - dy / l * w, q[1] + dx / l * w]); Rt.push([q[0] + dy / l * w, q[1] - dx / l * w]); });
+  const dot = (q, r) => { const p = []; for (let k = 0; k < 14; k++) p.push([q[0] + r * Math.cos(k / 14 * Math.PI * 2), q[1] + r * Math.sin(k / 14 * Math.PI * 2)]); return { k: 'f', p }; };
+  return { W, ops: [{ k: 'f', p: [...L, ...Rt.reverse()] }, dot(pts[0], lw * 0.95), dot(pts[N], lw * 0.95)] };
+}
+function math_eqBig(n, fs, rowB, sh, sm) {
+  const f2 = sm(fs), Lo = n.lo && rowB(n.lo, f2), Hi = n.hi && rowB(n.hi, f2), B = n.b && rowB(n.b, fs), ops = [], ax = -fs * 0.3;
+  let a = fs * 0.72, d = fs * 0.22, w;
+  if (n.k === 'sum' || n.k === 'prod') {
+    const H = Math.max(fs * 1.3, B ? (Math.max(B.a + ax, B.d - ax)) * 2 * 0.85 : 0), Wd = H * 0.82, top = ax - H / 2, bot = ax + H / 2, lw = Math.max(0.8, fs * 0.06);
+    const cw = Math.max(Wd, Lo ? Lo.w : 0, Hi ? Hi.w : 0), x0 = (cw - Wd) / 2 + fs * 0.06;
+    if (n.k === 'sum') { ops.push({ k: 'p', p: [[x0 + Wd, top + H * 0.17], [x0 + Wd * 0.94, top], [x0, top], [x0 + Wd * 0.52, ax], [x0, bot], [x0 + Wd * 0.94, bot], [x0 + Wd, bot - H * 0.17]], w: lw });
+      ops.push({ k: 'l', p: [[x0 + lw * 0.6, top + lw * 0.4], [x0 + Wd * 0.52 + lw * 0.6, ax]], w: lw * 1.3 }); }
+    else { const m = Wd * 0.17; ops.push({ k: 'l', p: [[x0, top], [x0 + Wd, top]], w: lw * 1.2 }, { k: 'l', p: [[x0 + m, top], [x0 + m, bot]], w: lw * 1.5 }, { k: 'l', p: [[x0 + Wd - m, top], [x0 + Wd - m, bot]], w: lw * 1.5 }, { k: 'l', p: [[x0 + m * 0.3, bot], [x0 + m * 1.7, bot]], w: lw }, { k: 'l', p: [[x0 + Wd - m * 1.7, bot], [x0 + Wd - m * 0.3, bot]], w: lw }); }
+    a = -top; d = bot; const g = fs * 0.14;
+    if (Hi) { const y = top - g - Hi.d; ops.push(...sh(Hi, x0 + Wd / 2 - Hi.w / 2 + fs * 0, y)); a = Math.max(a, -y + Hi.a); }
+    if (Lo) { const y = bot + g + Lo.a; ops.push(...sh(Lo, x0 + Wd / 2 - Lo.w / 2, y)); d = Math.max(d, y + Lo.d); }
+    w = cw + fs * 0.12;
+  } else {
+    const H = Math.max(fs * 1.75, B ? (Math.max(B.a + ax, B.d - ax)) * 2 * 1.08 : 0), top = ax - H / 2, cnt = n.k === 'iiint' ? 3 : n.k === 'iint' ? 2 : 1;
+    let x = fs * 0.04, W = 0;
+    for (let k = 0; k < cnt; k++) { const S = math_eqInt(x, top, H, fs); ops.push(...S.ops); W = x + S.W; x += S.W * 0.62; }
+    if (n.k === 'oint') { const cx = fs * 0.04 + H * 0.36 * 0.5, cy = ax, r = H * 0.14, p = []; for (let k = 0; k <= 28; k++) p.push([cx + r * 1.05 * Math.cos(k / 28 * Math.PI * 2), cy + r * Math.sin(k / 28 * Math.PI * 2)]); ops.push({ k: 'p', p, w: Math.max(0.7, fs * 0.05) }); }
+    a = -top + fs * 0.04; d = top + H + fs * 0.04; w = W;
+    const W1 = H * 0.36;
+    if (Hi) { const y = top + Hi.a * 0.2, xh = W + fs * 0.08; ops.push(...sh(Hi, xh, y)); a = Math.max(a, -(y - Hi.a)); w = Math.max(w, xh + Hi.w); }
+    if (Lo) { const y = top + H + Lo.a * 0.3, xl = W - W1 * 0.3 + fs * 0.04; ops.push(...sh(Lo, xl, y)); d = Math.max(d, y + Lo.d); w = Math.max(w, xl + Lo.w); }
+    w += fs * 0.16;
+  }
+  if (B) { ops.push(...sh(B, w, 0)); a = Math.max(a, B.a); d = Math.max(d, B.d); w += B.w; }
+  return { w, a, d, ops };
+}
 function math_eqParts(st) {
   if (st._pp) return st._pp;
-  const B = math_eqLayout(st.s, st.size), ox = st.x, oy = st.y + B.a, texts = [], curves = [];
+  const B = math_eqLayout(st.s, st.size), ox = st.x, oy = st.y + B.a, texts = [], curves = [], polys = [];
   for (const o of B.ops) {
     if (o.k === 't') texts.push({ s: o.s, x: ox + o.x, y: oy + o.y, size: o.size, it: o.it, c: st.c, eq: 1, w: o.w });
+    else if (o.k === 'f') polys.push({ pts: o.p.map(q => [ox + q[0], oy + q[1]]), c: st.c });
     else curves.push({ pts: o.p.map(q => [ox + q[0], oy + q[1]]), w: o.w, c: st.c });
   }
-  return st._pp = { grid: [], axes: [], curves, texts, dots: [], bb: [st.x - 4, st.y - 4, st.x + Math.max(B.w, st.size * 0.5) + 4, st.y + B.a + B.d + 4] };
+  return st._pp = { grid: [], axes: [], curves, texts, polys, dots: [], bb: [st.x - 4, st.y - 4, st.x + Math.max(B.w, st.size * 0.5) + 4, st.y + B.a + B.d + 4] };
 }
 /* ---------- fraction bars and algebra tiles ---------- */
 const math_FB_NS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
@@ -3673,13 +3810,16 @@ function textDown(x, y) {
 /* ---------- equation editor ---------- */
 const math_eqPop = $('eqPop'), math_eqIn = $('eqIn'), math_eqPv = $('eqPv');
 const math_EQ_SZ = [['Small', 20], ['Medium', 30], ['Large', 44]];
-const math_EQ_KEYS = [['a/b', 'frac', 'Fraction'], ['x²', '^2', 'Squared'], ['xⁿ', 'pow', 'Power'], ['x₁', '_', 'Subscript'], ['√', 'sqrt', 'Square root'], ['ⁿ√', 'root', 'Root'], ['( )', 'par', 'Brackets'], ['|x|', 'abs', 'Absolute value'], ['±', '±'], ['≤', '≤'], ['≥', '≥'], ['≠', '≠'], ['×', '×'], ['÷', '÷'], ['π', 'π'], ['θ', 'θ'], ['°', '°'], ['∞', '∞']];
+const math_EQ_KEYS = [['a/b', 'frac', 'Fraction'], ['x²', '^2', 'Squared'], ['xⁿ', 'pow', 'Power'], ['x₁', '_', 'Subscript'], ['√', 'sqrt', 'Square root'], ['ⁿ√', 'root', 'Root'], ['( )', 'par', 'Brackets'], ['|x|', 'abs', 'Absolute value'], ['±', '±'], ['≤', '≤'], ['≥', '≥'], ['≠', '≠'], ['×', '×'], ['÷', '÷'], ['π', 'π'], ['θ', 'θ'], ['°', '°'], ['∞', '∞'], ['∫', 'int', 'Integral'], ['∫ₐᵇ', 'dint', 'Definite integral'], ['Σ', 'sum', 'Sum'], ['Π', 'prod', 'Product'], ['[⋮]', 'mat', 'Matrix'], ['|A|', 'det', 'Determinant']];
 $('eqKeys').innerHTML = math_EQ_KEYS.map(k => `<button data-eqk="${k[1]}"${k[2] ? ` aria-label="${k[2]}"` : ''}>${k[0]}</button>`).join('');
 function math_eqSizeRow() { $('eqSz').innerHTML = math_EQ_SZ.map((z, i) => `<button data-eqz="${i}" aria-pressed="${math_eqSt && Math.abs(math_eqSt.size - z[1]) < 0.5}">${z[0]}</button>`).join('') + '<span class="eq-tip">Enter places it · Esc cancels</span>'; }
 function math_eqInsert(k) {
   const v = math_eqIn.value, a = math_eqIn.selectionStart ?? v.length, b = math_eqIn.selectionEnd ?? v.length, sel = v.slice(a, b);
-  const T = { frac: sel ? [`(${sel})/()`, sel.length + 4] : ['()/()', 1], pow: [`^(${sel})`, sel ? sel.length + 3 : 2], sqrt: [`sqrt(${sel})`, sel.length + 5 + (sel ? 1 : 0)], root: [`root(3,${sel})`, sel ? 8 + sel.length : 7], par: [`(${sel})`, sel.length + (sel ? 2 : 1)], abs: [`abs(${sel})`, sel.length + (sel ? 5 : 4)] }[k] || [k, k.length];
-  math_eqIn.value = v.slice(0, a) + T[0] + v.slice(b); math_eqIn.focus(); math_eqIn.setSelectionRange(a + T[1], a + T[1]); math_eqPreview();
+  const T = { frac: sel ? [`(${sel})/()`, sel.length + 4] : ['()/()', 1], pow: [`^(${sel})`, sel ? sel.length + 3 : 2], sqrt: [`sqrt(${sel})`, sel.length + 5 + (sel ? 1 : 0)], root: [`root(3,${sel})`, sel ? 8 + sel.length : 7], par: [`(${sel})`, sel.length + (sel ? 2 : 1)], abs: [`abs(${sel})`, sel.length + (sel ? 5 : 4)],
+    // integrals, sums, products: caret in the body; matrix and determinant: the first cell selected so typing replaces it
+    int: [`int(${sel})`, 4 + sel.length], dint: [`int(a, b, ${sel})`, 10 + sel.length], sum: [`sum(1, n, ${sel})`, 10 + sel.length], prod: [`prod(1, n, ${sel})`, 11 + sel.length],
+    mat: ['[[a, b], [c, d]]', 2, 3], det: ['det[[a, b], [c, d]]', 5, 6] }[k] || [k, k.length];
+  math_eqIn.value = v.slice(0, a) + T[0] + v.slice(b); math_eqIn.focus(); math_eqIn.setSelectionRange(a + T[1], a + (T[2] ?? T[1])); math_eqPreview(); live();
 }
 function math_eqPreview() {
   const dpr = window.devicePixelRatio || 1, W = math_eqPv.clientWidth || 520, H = math_eqPv.clientHeight || 96; math_eqPv.width = W * dpr; math_eqPv.height = H * dpr;
@@ -3689,8 +3829,32 @@ function math_eqPreview() {
   const L2 = math_eqLayout(s, size), st = { t: 'eq', s, size, c: math_eqSt ? math_eqSt.c : '#16181b', x: Math.max(12, (W - L2.w) / 2), y: (H - L2.a - L2.d) / 2 };
   paintPlane(ctx, st);
 }
+/* recent equations (a teacher's idea via Drew, Dec 12): the last 5 placed, kept in localStorage so 1st period's equation is
+   one tap away in 2nd, 3rd… (storage isn't per class period). Pinned ones (★) stay put and are never pushed out. */
+const math_EQR_N = 5;
+function math_eqRecList() { try { const L = JSON.parse(localStorage.getItem('boardInk.eqRec') || '[]'); return Array.isArray(L) ? L.filter(e => e && typeof e.s === 'string' && e.s.trim()).slice(0, math_EQR_N).map(e => ({ s: e.s.slice(0, 500), p: e.p ? 1 : 0 })) : []; } catch (_) { return []; } }
+function math_eqRecSave(L) { try { localStorage.setItem('boardInk.eqRec', JSON.stringify(L)); } catch (_) { } }
+function math_eqRecAdd(s) {
+  s = String(s || '').trim(); if (!s) return; const L = math_eqRecList(), k = L.findIndex(e => e.s === s);
+  if (k >= 0) { const [e] = L.splice(k, 1); L.unshift(e); } else L.unshift({ s, p: 0 });
+  while (L.length > math_EQR_N) { let j = -1; for (let q = L.length - 1; q >= 0; q--) if (!L[q].p) { j = q; break; } if (j < 0) j = 0; L.splice(j, 1); }
+  math_eqRecSave(L);
+}
+const math_eqRecShown = () => { const L = math_eqRecList(); return [...L.filter(e => e.p), ...L.filter(e => !e.p)]; };
+function math_eqRecRender() {
+  const el = $('math_eqRec'), L = math_eqRecShown(); el.hidden = !L.length; if (!L.length) { el.innerHTML = ''; return; }
+  el.innerHTML = '<span class="eq-rl">Recent</span>' + L.map((e, i) => `<div class="eq-rc${e.p ? ' pin' : ''}"><button data-eqr="${i}" aria-label="Put on page: ${esc(e.s)}" title="${esc(e.s)}"><canvas></canvas></button><button data-eqpin="${i}" aria-label="${e.p ? 'Unpin' : 'Pin'}" aria-pressed="${!!e.p}">${e.p ? '★' : '☆'}</button></div>`).join('');
+  const dpr = window.devicePixelRatio || 1, H = 44, maxW = L.length > 3 ? 130 : 170;
+  el.querySelectorAll('canvas').forEach((cv, i) => {
+    const s = L[i].s; let size = 22; const B = math_eqLayout(s, size), k = Math.min(1, (maxW - 8) / Math.max(1, B.w), (H - 6) / Math.max(1, B.a + B.d)); size *= k;
+    const B2 = math_eqLayout(s, size), W = Math.max(34, Math.ceil(B2.w + 8)); cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.width = W * dpr; cv.height = H * dpr;
+    const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); paintPlane(ctx, { t: 'eq', s, size, c: '#16181b', x: (W - B2.w) / 2, y: (H - B2.a - B2.d) / 2 });
+  });
+}
 function math_placeEq() {
-  if (!math_eqSt) return; const v = S.v, sr = stage.getBoundingClientRect(), w = math_eqPop.offsetWidth || 520, h = math_eqPop.offsetHeight || 260;
+  if (!math_eqSt) return; const v = S.v, sr = stage.getBoundingClientRect();
+  if (math_eqPop.classList.toggle('eq-cmp', sr.height < 900)) math_eqPreview(); // short screens (iPad landscape): a slimmer popup, so it and the keyboard both fit
+  const w = math_eqPop.offsetWidth || 520, h = math_eqPop.offsetHeight || 260;
   let L = v.x + math_eqSt.x * v.s, T = v.y + math_eqSt.y * v.s + math_eqSt.size * v.s * 1.6 + 16;
   if (T + h > sr.height - 8) T = Math.max(8, v.y + math_eqSt.y * v.s - h - 16);
   math_eqPop.style.left = clamp(L, 8, Math.max(8, sr.width - w - 8)) + 'px'; math_eqPop.style.top = clamp(T, 8, Math.max(8, sr.height - h - 8)) + 'px';
@@ -3698,7 +3862,7 @@ function math_placeEq() {
 function math_openEq(x, y, old) {
   math_eqOld = old || null; const size = old ? old.size : math_EQ_SZ[math_eqSize][1];
   math_eqSt = { x: old ? old.x : x, y: old ? old.y : y - size * 0.6, size, c: old ? old.c : col_of('eq') };
-  math_eqIn.value = old ? old.s : ''; math_eqPop.hidden = false; math_eqSizeRow(); math_placeEq(); math_eqPreview(); if (old) drawInk(); drawLive(); math_eqIn.focus(); setTimeout(() => { if (math_eqSt) math_eqIn.focus(); }, 0);
+  math_eqIn.value = old ? old.s : ''; math_eqPop.hidden = false; math_eqSizeRow(); math_eqRecRender(); math_placeEq(); math_eqPreview(); if (old) drawInk(); drawLive(); math_eqIn.focus(); setTimeout(() => { if (math_eqSt) math_eqIn.focus(); }, 0);
 }
 function math_closeEq(place) {
   if (!math_eqSt) return; const s = math_eqIn.value.trim(), p = page(), old = math_eqOld, E = math_eqSt;
@@ -3707,9 +3871,9 @@ function math_closeEq(place) {
   if (old) {
     const i = p.strokes.indexOf(old);
     if (i >= 0 && !s) { p.strokes.splice(i, 1); p.undo.push({ t: 'del', list: [{ st: old, i }] }); p.redo = []; S.dirty = true; }
-    else if (i >= 0 && (s !== old.s || E.size !== old.size)) { const n = { ...old, s, size: E.size }; delete n._pp; delete n._bb; p.strokes[i] = n; p.undo.push({ t: 'rep', olds: [old], news: [n] }); p.redo = []; S.dirty = true; }
+    else if (i >= 0 && (s !== old.s || E.size !== old.size)) { const n = { ...old, s, size: E.size }; delete n._pp; delete n._bb; delete n._rcp; p.strokes[i] = n; p.undo.push({ t: 'rep', olds: [old], news: [n] }); p.redo = []; S.dirty = true; if (s !== old.s) math_eqRecAdd(s); }
     drawInk(); syncBar();
-  } else if (s) { const w = math_eqLayout(s, E.size).w, x = Math.max(4, Math.min(E.x, (p.w || BW) - w - 4)); commit({ t: 'eq', x, y: E.y, size: E.size, c: E.c, s }); }
+  } else if (s) { const w = math_eqLayout(s, E.size).w, x = Math.max(4, Math.min(E.x, (p.w || BW) - w - 4)); commit({ t: 'eq', x, y: E.y, size: E.size, c: E.c, s }); math_eqRecAdd(s); }
 }
 function math_eqDown(x, y) {
   const p = page();
@@ -3725,6 +3889,8 @@ math_eqPop.addEventListener('click', e => {
   if (b.id === 'eqOk') { math_closeEq(true); if (S.tool === 'eq') setTool('pen'); return; }
   if (b.id === 'eqX') return math_closeEq(false);
   if (b.dataset.eqk) return math_eqInsert(b.dataset.eqk);
+  if (b.dataset.eqr) { const e = math_eqRecShown()[+b.dataset.eqr]; if (!e) return; math_eqIn.value = e.s; math_closeEq(true); if (S.tool === 'eq') setTool('pen'); return; }
+  if (b.dataset.eqpin) { const e = math_eqRecShown()[+b.dataset.eqpin]; if (!e) return; const L = math_eqRecList(), q = L.find(x => x.s === e.s); if (q) { q.p = q.p ? 0 : 1; math_eqRecSave(L); } math_eqRecRender(); math_placeEq(); math_eqIn.focus(); return; }
   if (b.dataset.eqz) { math_eqSize = +b.dataset.eqz; if (math_eqSt) math_eqSt.size = math_EQ_SZ[math_eqSize][1]; try { localStorage.setItem('boardInk.eqz', math_eqSize); } catch (_) { } math_eqSizeRow(); math_placeEq(); drawLive(); math_eqIn.focus(); }
 });
 try { const z = +localStorage.getItem('boardInk.eqz'); if (z >= 0 && z < 3 && localStorage.getItem('boardInk.eqz') !== null) math_eqSize = z; } catch (_) { }
@@ -5941,10 +6107,10 @@ Object.assign(chem_PTX, {
   chem_render();
 }
 /* ---- on-screen keyboard: the board shows no system keyboard, so every text field gets this one (Drew) ---- */
-const OSK = { el: null, t: null, layer: 'abc', shift: false, off: null };
+const OSK = { el: null, t: null, layer: 'abc', shift: false, off: null, down: 0 };
 const OSK_L = {
   abc: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '-'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '↵'], ['⇧', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '?'], ['#+=', '←', ' ', '→', 'Done', '⌄']],
-  sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['+', '−', '×', '÷', '=', '(', ')', '^', '_', '/'], ['√', '≤', '≥', '±', '≠', 'π', 'θ', '°', '%', '↵'], ['<', '>', '[', ']', ':', ';', '!', "'", '"', '|'], ['ABC', '←', ' ', '→', 'Done', '⌄']]
+  sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['+', '−', '×', '÷', '=', '(', ')', '^', '_', '/', '∫'], ['√', '≤', '≥', '±', '≠', 'π', 'θ', '°', '%', '↵'], ['<', '>', '[', ']', ':', ';', '!', "'", '"', '|', 'Σ'], ['ABC', '←', ' ', '→', 'Done', '⌄']]
 };
 // math row (Drew): in a math or science tool's field the letters layer gets a row of math symbols right under the numbers,
 // so + − × ÷ = ^ √ are one tap away. Not in the text tool, the name picker, period names, tool search or the food web/DNA fields.
@@ -5984,14 +6150,17 @@ function oskKey(k) {
   if (k === 'Done') { if (t.tagName === 'TEXTAREA' ? oskSend(t, 'Enter', { ctrlKey: true }) : oskSend(t, 'Enter')) { if (document.activeElement !== t) oskHide(); return; } t.blur(); oskHide(); return; }
   let s = OSK.shift && /^[a-z]$/.test(k) ? k.toUpperCase() : k; if (OSK.shift && /^[a-z]$/.test(k)) { OSK.shift = false; oskRender(); }
   if (t.id === 'eqIn' && k === '√') return math_eqInsert('sqrt');
+  if (t.id === 'eqIn' && (k === '∫' || k === 'Σ')) return math_eqInsert(k === '∫' ? 'int' : 'sum');
   if (k === '−' && (t.id === 'eqIn' || math_oskOn(t))) s = '-'; // the math tools' parsers all read a plain hyphen
   if (oskSend(t, s)) return; oskIns(t, s);
 }
 {
   const el = OSK.el = document.createElement('div'); el.id = 'osk'; el.hidden = true; stage.appendChild(el);
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) el.addEventListener(ev, e => e.stopPropagation());
-  el.addEventListener('pointerdown', e => e.preventDefault()); el.addEventListener('mousedown', e => e.preventDefault()); // keep the caret in the field
-  el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) oskKey(b.dataset.k); });
+  el.addEventListener('pointerdown', e => { e.preventDefault(); OSK.down = 1; }); el.addEventListener('mousedown', e => e.preventDefault()); // keep the caret in the field
+  // a tap that opens a field (equation tool on iPad) can pop the keyboard up under the finger; the click that follows that tap
+  // must not type the key it lands on, so a real click only counts when the press also started on the keyboard
+  el.addEventListener('click', e => { const ok = !e.isTrusted || OSK.down; OSK.down = 0; if (!ok) return; const b = e.target.closest('[data-k]'); if (b) oskKey(b.dataset.k); });
   // iPad (Drew): a field that has our keyboard (or the calculator keypad, while it shows) gets inputmode=none so the iPad's own keyboard
   // doesn't pop up as well and cover half the screen. A hardware keyboard still types. It has to be set before the field takes focus.
   const ipadKb = f => { const own = oskOk(f) || (f.closest('#calc') && !$('clKeys').hidden && f.tagName === 'INPUT');
@@ -8935,7 +9104,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261210-230844';
+const core_BUILD = '20261213-002703';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
