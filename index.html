@@ -1664,7 +1664,7 @@ function paintText(ctx, st) {
   L.lines.forEach((l, i) => ctx.fillText(l, st.x, st.y + st.size * 0.95 + i * L.lh)); ctx.restore();
 }
 /* ---------- equations: typed in a line (x^2, (a+b)/2, sqrt(x)), laid out as fractions, powers and roots ---------- */
-const math_EQ_W = { pi: 'π', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', lambda: 'λ', mu: 'μ', sigma: 'σ', Sigma: 'Σ', phi: 'φ', omega: 'ω', Omega: 'Ω', epsilon: 'ε', rho: 'ρ', tau: 'τ', infinity: '∞', inf: '∞' };
+const math_EQ_W = { pi: 'π', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', lambda: 'λ', mu: 'μ', sigma: 'σ', Sigma: 'Σ', phi: 'φ', omega: 'ω', Omega: 'Ω', epsilon: 'ε', rho: 'ρ', tau: 'τ', infinity: '∞', inf: '∞', partial: '∂', nabla: '∇' };
 const math_EQ_FN = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'log', 'ln', 'lim', 'max', 'min'];
 const math_EQ_SP = ['sqrt', 'root', 'abs'];
 const math_EQ_WORDS = [...Object.keys(math_EQ_W), ...math_EQ_FN, ...math_EQ_SP].sort((a, b) => b.length - a.length);
@@ -1687,6 +1687,7 @@ function math_eqTok(src) {
     }
     if (math_EQ_OPS.includes(c)) { T.push({ k: 'o', s: c }); i++; continue; }
     if (math_EQ_BIG[c]) { T.push({ k: 'big', s: math_EQ_BIG[c] }); i++; continue; }
+    if ("'′″".includes(c)) { const m = /^['′″]+/.exec(s.slice(i))[0], n = [...m].reduce((a, q) => a + (q === '″' ? 2 : 1), 0), L = T[T.length - 1]; if (L && L.k === 'pr') L.n += n; else T.push({ k: 'pr', n }); i += m.length; continue; }
     if ('^_/()[]{},|;'.includes(c)) { T.push({ k: c, s: c }); i++; continue; }
     T.push({ k: 'v', s: c }); i++;
   }
@@ -1698,14 +1699,29 @@ function math_eqParse(src) {
   function row(stop) {
     const c = [];
     while (i < T.length && !stop.includes(T[i].k)) {
-      if (T[i].k === '/') { i++; const num = c.pop() || { t: 'row', c: [] }; c.push({ t: 'frac', n: strip(num), d: strip(scripted(stop)) }); continue; }
+      const lz = leib(); if (lz) { c.push(lz); continue; }
+      if (T[i].k === '/') { i++; const num = c.pop() || { t: 'row', c: [] }; c.push(math_eqLeibFix({ t: 'frac', n: strip(num), d: strip(scripted(stop)) })); continue; }
       c.push(scripted(stop));
     }
     math_eqMarkD(c);
     return c;
   }
+  // Leibniz derivatives (Drew, Dec 14): d/dx, dy/dx, d^2y/dx^2, ∂f/∂x, ∂^2f/∂x∂y. The d's are upright, the fraction takes the whole d…/d… so
+  // "d/dx(x^2)" reads as the derivative of (x^2). Only when a d (or ∂) right after the / is followed by a letter.
+  function leib() {
+    const isD = t => t && t.k === 'v' && (t.s === 'd' || t.s === '∂'), isV = t => t && t.k === 'v' && t.s !== 'd' && (t.it || /^[α-ωΑ-Ω]$/.test(t.s)), isP = t => t && (t.k === 'n' || t.k === 'v');
+    if (!isD(T[i])) return null; const D = T[i].s; let j = i + 1, p1 = null, nv = null;
+    if (T[j] && T[j].k === '^' && isP(T[j + 1])) { p1 = T[j + 1]; j += 2; }
+    if (isV(T[j]) && T[j + 1] && T[j + 1].k === '/') { nv = T[j]; j++; }
+    if (!T[j] || T[j].k !== '/' || !isD(T[j + 1]) || T[j + 1].s !== D || !isV(T[j + 2])) return null; j++;
+    const den = [];
+    while (isD(T[j]) && T[j].s === D && isV(T[j + 1])) { const v = { t: 'tx', s: T[j + 1].s, it: T[j + 1].it }; j += 2; if (T[j] && T[j].k === '^' && isP(T[j + 1])) { den.push({ t: 'tx', s: D }, { t: 'scr', b: v, sup: { t: 'tx', s: T[j + 1].s, it: T[j + 1].it } }); j += 2; } else den.push({ t: 'tx', s: D }, v); }
+    const dn = { t: 'tx', s: D }, num = [p1 ? { t: 'scr', b: dn, sup: { t: 'tx', s: p1.s, it: p1.it } } : dn]; if (nv) num.push({ t: 'tx', s: nv.s, it: nv.it });
+    i = j; return { t: 'frac', n: { t: 'row', c: num }, d: { t: 'row', c: den } };
+  }
   function scripted(stop) {
     let b = atom(stop), sup = null, sub = null;
+    if (peek() && peek().k === 'pr') b = { t: 'row', c: [b, { t: 'tx', s: '′'.repeat(Math.min(4, T[i++].n)) }] }; // f'(x), y'' : primes right after, at full size (the glyph sits high)
     while (peek() && (peek().k === '^' || peek().k === '_')) {
       const k = T[i++].k; let a;
       if (peek() && peek().k === 'o' && '−+±'.includes(peek().s)) { const o = T[i++]; a = { t: 'row', c: [{ t: 'op', s: o.s }, atom(stop)] }; } else a = strip(atom(stop));
@@ -1778,6 +1794,12 @@ function math_eqParse(src) {
 function math_eqMarkD(c) {
   const k = c.findIndex(n => n.t === 'big' && n.k !== 'sum' && n.k !== 'prod' && (!n.b || n.nodx)); if (k < 0) return;
   for (let j = c.length - 2; j > k; j--) if (c[j].t === 'tx' && c[j].s === 'd' && c[j + 1].t === 'tx' && c[j + 1].it && c[j + 1].s.length === 1) c[j] = { t: 'tx', s: 'd', dd: 1 };
+}
+// (dy)/(dx) typed with brackets: make its d's upright too
+function math_eqLeibFix(f) {
+  const r = x => x && x.t === 'row' ? x.c : x ? [x] : [], N = r(f.n), D = r(f.d), isd = n => n && n.t === 'tx' && n.s === 'd' && n.it;
+  if (isd(N[0]) && isd(D[0]) && D[1] && (D[1].t === 'tx' && D[1].it || D[1].t === 'scr')) { N[0] = { t: 'tx', s: 'd' }; D[0] = { t: 'tx', s: 'd' }; f.n = { t: 'row', c: N }; f.d = { t: 'row', c: D }; }
+  return f;
 }
 function math_eqVars(b, out = new Set()) { for (const n of b || []) { if (!n) continue; if (n.t === 'tx' && n.it) out.add(n.s); for (const k of ['b', 'c', 'n', 'd', 'sup', 'sub']) { const v = n[k]; if (Array.isArray(v)) math_eqVars(v, out); else if (v && typeof v === 'object') math_eqVars([v], out); } } return out; }
 function math_eqDx(b) {
@@ -3810,7 +3832,7 @@ function textDown(x, y) {
 /* ---------- equation editor ---------- */
 const math_eqPop = $('eqPop'), math_eqIn = $('eqIn'), math_eqPv = $('eqPv');
 const math_EQ_SZ = [['Small', 20], ['Medium', 30], ['Large', 44]];
-const math_EQ_KEYS = [['a/b', 'frac', 'Fraction'], ['x²', '^2', 'Squared'], ['xⁿ', 'pow', 'Power'], ['x₁', '_', 'Subscript'], ['√', 'sqrt', 'Square root'], ['ⁿ√', 'root', 'Root'], ['( )', 'par', 'Brackets'], ['|x|', 'abs', 'Absolute value'], ['±', '±'], ['≤', '≤'], ['≥', '≥'], ['≠', '≠'], ['×', '×'], ['÷', '÷'], ['π', 'π'], ['θ', 'θ'], ['°', '°'], ['∞', '∞'], ['∫', 'int', 'Integral'], ['∫ₐᵇ', 'dint', 'Definite integral'], ['Σ', 'sum', 'Sum'], ['Π', 'prod', 'Product'], ['[⋮]', 'mat', 'Matrix'], ['|A|', 'det', 'Determinant']];
+const math_EQ_KEYS = [['a/b', 'frac', 'Fraction'], ['x²', '^2', 'Squared'], ['xⁿ', 'pow', 'Power'], ['x₁', '_', 'Subscript'], ['√', 'sqrt', 'Square root'], ['ⁿ√', 'root', 'Root'], ['( )', 'par', 'Brackets'], ['|x|', 'abs', 'Absolute value'], ['±', '±'], ['≤', '≤'], ['≥', '≥'], ['≠', '≠'], ['×', '×'], ['÷', '÷'], ['π', 'π'], ['θ', 'θ'], ['°', '°'], ['∞', '∞'], ['∫', 'int', 'Integral'], ['∫ₐᵇ', 'dint', 'Definite integral'], ['Σ', 'sum', 'Sum'], ['Π', 'prod', 'Product'], ['[⋮]', 'mat', 'Matrix'], ['|A|', 'det', 'Determinant'], ['d/dx', 'ddx', 'Derivative'], ['dⁿ/dxⁿ', 'ddxn', 'Nth derivative'], ['dy/dx', 'dy/dx', 'dy over dx'], ['f′', 'prime', 'Prime'], ['∂/∂x', 'pdx', 'Partial derivative'], ['∂', '∂', 'Partial']];
 $('eqKeys').innerHTML = math_EQ_KEYS.map(k => `<button data-eqk="${k[1]}"${k[2] ? ` aria-label="${k[2]}"` : ''}>${k[0]}</button>`).join('');
 function math_eqSizeRow() { $('eqSz').innerHTML = math_EQ_SZ.map((z, i) => `<button data-eqz="${i}" aria-pressed="${math_eqSt && Math.abs(math_eqSt.size - z[1]) < 0.5}">${z[0]}</button>`).join('') + '<span class="eq-tip">Enter places it · Esc cancels</span>'; }
 function math_eqInsert(k) {
@@ -3818,7 +3840,7 @@ function math_eqInsert(k) {
   const T = { frac: sel ? [`(${sel})/()`, sel.length + 4] : ['()/()', 1], pow: [`^(${sel})`, sel ? sel.length + 3 : 2], sqrt: [`sqrt(${sel})`, sel.length + 5 + (sel ? 1 : 0)], root: [`root(3,${sel})`, sel ? 8 + sel.length : 7], par: [`(${sel})`, sel.length + (sel ? 2 : 1)], abs: [`abs(${sel})`, sel.length + (sel ? 5 : 4)],
     // integrals, sums, products: caret in the body; matrix and determinant: the first cell selected so typing replaces it
     int: [`int(${sel})`, 4 + sel.length], dint: [`int(a, b, ${sel})`, 10 + sel.length], sum: [`sum(1, n, ${sel})`, 10 + sel.length], prod: [`prod(1, n, ${sel})`, 11 + sel.length],
-    mat: ['[[a, b], [c, d]]', 2, 3], det: ['det[[a, b], [c, d]]', 5, 6] }[k] || [k, k.length];
+    mat: ['[[a, b], [c, d]]', 2, 3], ddx: [`d/dx(${sel})`, 5 + sel.length], ddxn: [`d^2/dx^2(${sel})`, 9 + sel.length], pdx: [`∂/∂x(${sel})`, 5 + sel.length], prime: ["'", 1], det: ['det[[a, b], [c, d]]', 5, 6] }[k] || [k, k.length];
   math_eqIn.value = v.slice(0, a) + T[0] + v.slice(b); math_eqIn.focus(); math_eqIn.setSelectionRange(a + T[1], a + (T[2] ?? T[1])); math_eqPreview(); live();
 }
 function math_eqPreview() {
@@ -6110,7 +6132,7 @@ Object.assign(chem_PTX, {
 const OSK = { el: null, t: null, layer: 'abc', shift: false, off: null, down: 0 };
 const OSK_L = {
   abc: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '-'], ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '↵'], ['⇧', 'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '?'], ['#+=', '←', ' ', '→', 'Done', '⌄']],
-  sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['+', '−', '×', '÷', '=', '(', ')', '^', '_', '/', '∫'], ['√', '≤', '≥', '±', '≠', 'π', 'θ', '°', '%', '↵'], ['<', '>', '[', ']', ':', ';', '!', "'", '"', '|', 'Σ'], ['ABC', '←', ' ', '→', 'Done', '⌄']]
+  sym: [['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫'], ['+', '−', '×', '÷', '=', '(', ')', '^', '_', '/', '∫'], ['√', '≤', '≥', '±', '≠', 'π', 'θ', '°', '%', '∂', '↵'], ['<', '>', '[', ']', ':', ';', '!', "'", '"', '|', 'Σ'], ['ABC', '←', ' ', '→', 'Done', '⌄']]
 };
 // math row (Drew): in a math or science tool's field the letters layer gets a row of math symbols right under the numbers,
 // so + − × ÷ = ^ √ are one tap away. Not in the text tool, the name picker, period names, tool search or the food web/DNA fields.
@@ -9104,7 +9126,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261213-002703';
+const core_BUILD = '20261214-184133';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
