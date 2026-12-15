@@ -697,7 +697,7 @@ input[type=range]:focus-visible{outline:3px solid var(--acc);outline-offset:2px;
     <canvas id="cFx"></canvas>
     <button id="perGo" hidden></button>
     <div id="core_move" hidden role="status"><span>On iPad, writing here is wiped when the app closes. Open Board Ink’s own address and add that to your Home Screen: <b>somedrewguy.github.io/Board-Ink</b></span><a id="core_moveGo" href="https://somedrewguy.github.io/Board-Ink/" target="_blank" rel="noopener">Open it</a><button id="core_moveX" aria-label="Not now">×</button></div>
-    <div id="core_upd" hidden role="status"><span>New version of Board Ink</span><button id="core_updGo">Update</button><button id="core_updX" aria-label="Not now">×</button></div>
+    <div id="core_upd" hidden role="status"><span id="core_updMsg">New version of Board Ink</span><button id="core_updGo">Update</button><button id="core_updX" aria-label="Not now">×</button></div>
     <textarea id="ted" hidden spellcheck="false" aria-label="Type text"></textarea>
     <div id="plBar" hidden>
       <div class="pl-row"><input id="plIn" autocomplete="off" spellcheck="false" placeholder="A(1,2) B(4,2) C(1,5)" aria-label="Points to plot"><button id="plPlot">Plot</button><button id="plTap" aria-pressed="false">Tap points</button><button id="plCo" aria-pressed="false">(x, y)</button><button id="plClr">Clear</button></div>
@@ -9126,10 +9126,17 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261214-184133';
+const core_BUILD = '20261215-141655';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
-const core_justUpdated = (() => { try { const v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated'); if (v && v === core_myVer()) core_updSnooze = Infinity; return !!v && v !== core_myVer(); } catch (_) { return false; } })();
+const core_justUpdated = (() => { try {
+  let v = sessionStorage.getItem('boardInk.updated'); sessionStorage.removeItem('boardInk.updated');
+  const l = JSON.parse(localStorage.getItem('boardInk.updated') || 'null'); // Claude link: set by Update, read on the next open (within a day)
+  if (!v && l && Date.now() - l.t < 864e5) v = l.v;
+  if (v && v === core_myVer()) { core_updSnooze = Date.now() + 10 * 60e3; return false; } // reopened too soon (host cache): ask again later
+  if (l) localStorage.removeItem('boardInk.updated');
+  return !!v;
+} catch (_) { return false; } })();
 async function core_isStale() {
   if (!core_verOf(location.pathname)) {
     if (!core_myVer()) return false;
@@ -9159,7 +9166,11 @@ async function core_updGo() {
   if (!saved && TB.list.some(t => t.dirty) && !(await ask('This device isn’t keeping an autosave copy, so updating now clears the writing on the board. Save a PDF first if you need it.', 'Update anyway'))) { core_updating = false; $('core_upd').hidden = false; return; }
   try { sessionStorage.setItem('boardInk.updated', core_myVer()); } catch (_) { }
   if (!core_verOf(location.pathname)) { location.replace(location.pathname + '?u=' + Date.now()); return; } // own address: a fresh load past the cache
-  location.replace('/_f/latest/' + location.search); // the host sends this to the live version
+  /* Claude link (Dec 15): steering the frame to another address breaks the Claude viewer and the installed Mac app
+     ("couldn't load this artifact"), so the page never navigates itself there. Work is saved; reloading or reopening loads the new version. */
+  try { localStorage.setItem('boardInk.updated', JSON.stringify({ v: core_myVer(), t: Date.now() })); } catch (_) { }
+  $('core_updMsg').textContent = saved ? 'Saved. Reload Board Ink (or close and reopen it) to get the new version.' : 'Reload Board Ink (or close and reopen it) to get the new version.';
+  $('core_updGo').hidden = true; $('core_upd').hidden = false;
 }
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) $('core_upd').addEventListener(ev, e => e.stopPropagation()); // taps here never write on the page
 $('core_updGo').onclick = core_updGo;
