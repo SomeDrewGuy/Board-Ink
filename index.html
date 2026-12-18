@@ -123,6 +123,7 @@ html{touch-action:manipulation}
 .col_slot i{box-shadow:0 0 0 3px var(--tray),0 0 0 6px var(--acc)!important}
 .sz i{width:var(--d);height:var(--d);background:var(--ink);box-shadow:none}
 .sz[aria-pressed=true]{background:var(--tray2)}
+.pen_nib i{display:inline-block;width:18px;height:4px;border-radius:1px;background:currentColor;margin-right:8px;vertical-align:middle}.pen_nib[data-nib="0"] i{width:9px;height:9px;border-radius:50%}
 .sz[aria-pressed=true] i{box-shadow:none}
 .b .dot{position:absolute;top:7px;right:9px;width:14px;height:14px;border-radius:50%;background:var(--dc);box-shadow:0 0 0 2px var(--tray),inset 0 0 0 1px rgba(0,0,0,.2)}
 .b{position:relative}
@@ -865,6 +866,32 @@ try { const f = localStorage.getItem('boardInk.finger'); if (['auto', 'pan', 'dr
 const fingerPans = e => e.pointerType === 'touch' && (finger === 'pan' || (finger === 'auto' && penSeen));
 const PALM = 70; // a contact wider than this (CSS px) is a palm or the side of a hand
 const isPalm = e => e.pointerType === 'touch' && Math.max(e.width || 0, e.height || 0) > PALM;
+// Angled nib (calligraphy) pen: 0 = round tip, otherwise the nib's angle in degrees from horizontal (Drew, Dec 18).
+const pen_NIBS = [0, 30, 45, 60], pen_NIBK = 3; let pen_nib = 0;
+try { const v = +localStorage.getItem('boardInk.nib'); if (pen_NIBS.includes(v)) pen_nib = v; } catch (_) { }
+const pen_nibRad = () => pen_nib ? pen_nib * Math.PI / 180 : null;
+const pen_nibHTML = () => `<div class="seg pen_nibs">${pen_NIBS.map(a => `<button class="b pen_nib" data-nib="${a}" aria-pressed="${a === pen_nib}" aria-label="${a ? `Angled nib, ${a} degrees` : 'Round tip'}"><i style="${a ? `transform:rotate(${-a}deg)` : ''}"></i>${a ? `Nib ${a}°` : 'Round'}</button>`).join('')}</div>`;
+const pen_nibNote = () => pen_nib ? `Like a calligraphy nib held at ${pen_nib}°: strokes along the nib are thin, strokes across it are thick.` : 'Round tip: the same in every direction.';
+function pen_pickNib(a) { pen_nib = a; try { localStorage.setItem('boardInk.nib', a); } catch (_) { } pop.querySelectorAll('[data-nib]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.nib === a)); const n = $('pen_nibNote'); if (n) n.textContent = pen_nibNote(); drawPreview(); }
+// A nib stroke is the sweep of a thin flat nib (half length r, fixed angle st.nb) along the line: each step is the
+// convex hull of the nib at both ends, all wound the same way, so it fills seamlessly on screen and in the PDF.
+function pen_hull(P) {
+  P.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = [];
+  for (const q of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = P.length - 1; i >= 0; i--) { const q = P[i]; while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  lo.pop(); up.pop(); return lo.concat(up);
+}
+function pen_nibPolys(st) {
+  const out = [], ux = Math.cos(st.nb), uy = -Math.sin(st.nb);
+  for (const L of st.l) {
+    const n = L.length / 3; if (!n) continue;
+    const nib = i => { const x = L[i * 3], y = L[i * 3 + 1], r = L[i * 3 + 2], t = Math.max(0.22, r * 0.11);
+      return [[x + ux * r - uy * t, y + uy * r + ux * t], [x + ux * r + uy * t, y + uy * r - ux * t], [x - ux * r + uy * t, y - uy * r - ux * t], [x - ux * r - uy * t, y - uy * r + ux * t]]; };
+    if (n === 1) { out.push(orient(nib(0))); continue; }
+    for (let i = 0; i < n - 1; i++) out.push(orient(pen_hull(nib(i).concat(nib(i + 1)))));
+  }
+  return out;
+}
 const saveInk = () => { try { localStorage.setItem('boardInk.ink', JSON.stringify({ smooth: S.smooth, wm: S.wm, speedAmt: S.speedAmt })); } catch (_) { } };
 let W = 0, H = 0, DPR = 1, rect = { left: 0, top: 0 };
 math_eqSt = null, math_eqOld = null, math_eqSize = 1, tedSt = null, tedOld = null, laserRaf = 0, selTipShown = false, thTok = 0;
@@ -1306,7 +1333,7 @@ pop.onclick = e => {
     return;
   }
   if (b.dataset.ov) { closePop(); toggleOverlay(b.dataset.ov); syncBar(); return; }
-  if (b.dataset.set) { pop.innerHTML = setPop(); return; }
+  if (b.dataset.set) { pop.innerHTML = setPop(); drawPreview(); return; }
   if (b.dataset.tch) { tch.pick(b.dataset.tch); pop.innerHTML = setPop(); return; }
   if (b.dataset.tall) { tch.toggleAll(); pop.innerHTML = morePop(); moreInit(); return; }
   if (b.dataset.cz) { pop.classList.add('wide'); pop.innerHTML = czPop(); czInit(); return; }
@@ -1329,6 +1356,7 @@ pop.onclick = e => {
   if (b.dataset.nl) { S.nl.p = b.dataset.nl; setTool('nline'); closePop(); toast('Tap to drop the number line, or drag left to right to size it.'); return; }
   if (b.dataset.nlt) { S.nl.nums = !S.nl.nums; b.setAttribute('aria-pressed', S.nl.nums); popIdle(2500); return; }
   if (b.dataset.s) { pickSize(+b.dataset.s); return; }
+  if (b.dataset.nib) { pen_pickNib(+b.dataset.nib); return; }
   if (b.dataset.cu) { compU = b.dataset.cu; if (compU !== 'off' && compU !== MU) { MU = compU; try { localStorage.setItem('boardInk.unit', MU); } catch (_) { } } try { localStorage.setItem('boardInk.compU', compU); } catch (_) { } pop.querySelectorAll('[data-cu]').forEach(q => q.setAttribute('aria-pressed', q.dataset.cu === compU)); if (S.comp && compStep()) S.comp.r = Math.max(compStep(), Math.round(S.comp.r / compStep()) * compStep()); drawTools(); popIdle(900); return; }
   if (b.dataset.fill) { S.fill = b.dataset.fill; try { localStorage.setItem('boardInk.fill', S.fill); } catch (_) { } if (!FILLABLE.has(S.shape) && S.fill !== 'none') S.shape = 'rect'; setTool('shape'); pop.querySelectorAll('[data-fill]').forEach(x => x.setAttribute('aria-pressed', x.dataset.fill === S.fill)); pop.querySelectorAll('[data-shape]').forEach(x => x.setAttribute('aria-pressed', x.dataset.shape === S.shape)); popIdle(900); return; }
   if (b.dataset.pn) { polyN = clamp(polyN + +b.dataset.pn, 3, 12); try { localStorage.setItem('boardInk.polyN', polyN); } catch (_) { } $('pnv').textContent = polyN; S.shape = 'poly'; setTool('shape'); popWait = false; popIdle(2500); return; }
@@ -1384,7 +1412,8 @@ const inkPop = () => `<div class="ink">${col_row(S.tool === 'hi' ? 'hi' : 'pen')
 const setPop = () => `<div class="ink"><label>What I teach</label><div class="sws tchs">${tch.chips('data-tch')}</div>
   <label for="sm">Smoothness <output id="smv">${Math.round(S.smooth * 100)} · ${smoothWord(S.smooth)}</output></label>
   <input type="range" id="sm" min="0" max="100" step="1" value="${Math.round(S.smooth * 100)}">
-  <div class="ends"><span>Raw: every wobble kept</span><span>Silky: steady curves</span></div><div class="pvw"><canvas id="pv" aria-label="Preview of the ink"></canvas></div>
+  <div class="ends"><span>Raw: every wobble kept</span><span>Silky: steady curves</span></div>
+  <label>Pen tip</label>${pen_nibHTML()}<p class="note" id="pen_nibNote">${pen_nibNote()}</p><div class="pvw"><canvas id="pv" aria-label="Preview of the ink"></canvas></div>
   <details><summary>Line width changes with:&nbsp;<span id="wmSum">${wmName()}</span></summary>
   <div class="seg">${[['speed', 'Speed'], ['pressure', 'Pen pressure'], ['even', 'Nothing']].map(([k, n]) => `<button class="b" data-wm="${k}" aria-pressed="${S.wm === k}">${n}</button>`).join('')}</div>
   <div id="spdBox" ${S.wm === 'speed' ? '' : 'hidden'}><label for="spd">Speed effect <output id="spdv">${Math.round(S.speedAmt * 100)}</output></label>
@@ -1409,8 +1438,8 @@ function drawPreview() {
     if (lp) ts += Math.hypot(px - lp[0], py - lp[1]) / (0.25 + 2.6 * Math.pow(Math.sin(t * 7.5), 2)); lp = [px, py];
     P.push([px / sc, py / sc, 0.25 + 0.6 * Math.sin(t * Math.PI), ts]);
   }
-  const A = { hi, base: SIZES[S.size] * (hi ? 5 : 1), real: S.wm === 'pressure' };
-  const st = { c: hi ? S.col.hi : penColor(), a: hi ? 0.38 : 1, l: [inkLine(A, P, false, sc, S.smooth)] };
+  const nb = hi ? null : pen_nibRad(), A = { hi, nb, base: SIZES[S.size] * (hi ? 5 : nb != null ? pen_NIBK : 1), real: S.wm === 'pressure' };
+  const st = { c: hi ? S.col.hi : penColor(), a: hi ? 0.38 : 1, ...(nb != null ? { nb } : {}), l: [inkLine(A, P, false, sc, S.smooth)] };
   x.scale(sc, sc); if (st.c === '#ffffff') { x.fillStyle = '#2b2e33'; x.fillRect(0, 0, w, h); } paint(x, st);
 }
 pop.oninput = e => {
@@ -1542,6 +1571,7 @@ function orient(q) { let A = 0; for (let i = 0; i < q.length; i++) { const j = (
 function polysOf(st) {
   // Smooth joints share one averaged normal so neighboring quads meet edge to edge (no seams);
   // tight or sharp joints get a round cap instead, which also avoids self-crossing quads.
+  if (st.nb != null) return pen_nibPolys(st);
   const out = [];
   for (const L of st.l) {
     const n = L.length / 3; if (!n) continue;
@@ -2099,7 +2129,7 @@ const partsOf = st => col_tint(st, st.t === 'sci' ? sci_parts(st) : st.t === 'pl
 // Move and resize any object: ink, graph, number line or text.
 function mapPt(M, x, y) { return [(x - M.o[0]) * M.k + M.o[0] + M.d[0], (y - M.o[1]) * M.k + M.o[1] + M.d[1]]; }
 function xfObj(st, M) {
-  if (!st.t) return { c: st.c, a: st.a, ...(st.kd ? { kd: st.kd } : {}), ...(st.lb ? { lb: { ...st.lb, fs: st.lb.fs * M.k } } : {}), ...(st.sk ? { sk: st.sk.map((v, i) => i & 1 ? mapPt(M, st.sk[i - 1], v)[1] : mapPt(M, v, st.sk[i + 1])[0]) } : {}), ...(st.arc ? { arc: [...mapPt(M, st.arc[0], st.arc[1]), st.arc[2] * M.k, st.arc[3], st.arc[4]] } : {}), ...(st.f ? { f: { a: st.f.a, p: st.f.p.map((v, i) => i & 1 ? mapPt(M, st.f.p[i - 1], v)[1] : mapPt(M, v, st.f.p[i + 1])[0]) } } : {}), l: st.l.map(L => { const o = new Array(L.length); for (let i = 0; i < L.length; i += 3) { const q = mapPt(M, L[i], L[i + 1]); o[i] = q[0]; o[i + 1] = q[1]; o[i + 2] = L[i + 2] * M.k; } return o; }) };
+  if (!st.t) return { c: st.c, a: st.a, ...(st.nb != null ? { nb: st.nb } : {}), ...(st.kd ? { kd: st.kd } : {}), ...(st.lb ? { lb: { ...st.lb, fs: st.lb.fs * M.k } } : {}), ...(st.sk ? { sk: st.sk.map((v, i) => i & 1 ? mapPt(M, st.sk[i - 1], v)[1] : mapPt(M, v, st.sk[i + 1])[0]) } : {}), ...(st.arc ? { arc: [...mapPt(M, st.arc[0], st.arc[1]), st.arc[2] * M.k, st.arc[3], st.arc[4]] } : {}), ...(st.f ? { f: { a: st.f.a, p: st.f.p.map((v, i) => i & 1 ? mapPt(M, st.f.p[i - 1], v)[1] : mapPt(M, v, st.f.p[i + 1])[0]) } } : {}), l: st.l.map(L => { const o = new Array(L.length); for (let i = 0; i < L.length; i += 3) { const q = mapPt(M, L[i], L[i + 1]); o[i] = q[0]; o[i + 1] = q[1]; o[i + 2] = L[i + 2] * M.k; } return o; }) };
   const n = { ...st }; delete n._pp; delete n._bb; delete n._tl; delete n._ink; const q = mapPt(M, st.x, st.y); n.x = q[0]; n.y = q[1];
   if (n.lb) n.lb = { ...n.lb, fs: n.lb.fs * M.k };
   if (st.t === 'solid') { n.s = st.s * M.k; n.r = st.r * M.k; return n; }
@@ -2467,7 +2497,7 @@ let act = null; const ptrs = new Map(); const ERASE = 22;
 // Line width per raw point. Speed mode: slow strokes are thick, fast ones thin, like a fountain pen.
 function widths(A, P, sc) {
   const base = A.base / 2;
-  if (A.hi || S.wm === 'even') return P.map(() => base);
+  if (A.hi || A.nb != null || S.wm === 'even') return P.map(() => base);
   if (S.wm === 'pressure' && A.real) return P.map(q => base * (0.3 + 1.25 * q[2]));
   const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   const amt = S.speedAmt, out = []; let j = 0, vs = null;
@@ -2482,7 +2512,8 @@ function widths(A, P, sc) {
 }
 function startInk(e, snap) {
   const hi = S.tool === 'hi', [x, y] = toPage(e.clientX, e.clientY);
-  act = { k: 'ink', id: e.pointerId, hi, c: hi ? S.col.hi : penColor(), a: hi ? 0.38 : 1, base: SIZES[S.size] * (hi ? 5 : 1), raw: [], real: false, t0: performance.now(), snap, start: [x, y], end: null, pred: [] };
+  const nb = hi ? null : pen_nibRad();
+  act = { k: 'ink', id: e.pointerId, hi, nb, c: hi ? S.col.hi : penColor(), a: hi ? 0.38 : 1, base: SIZES[S.size] * (hi ? 5 : nb != null ? pen_NIBK : 1), raw: [], real: false, t0: performance.now(), snap, start: [x, y], end: null, pred: [] };
   addPt(e);
 }
 // Raw input is kept exactly as the pen sent it: [x, y, pen pressure, speed-pressure].
@@ -2544,7 +2575,7 @@ function inkStroke(A, isLive) {
     if (isLive && A.pred.length) { const lq = P[P.length - 1]; P = P.concat(A.pred.map(q => [q[0], q[1], lq[2], lq[3]])); }
     l = [inkLine(A, P, isLive, S.v.s, S.smooth)];
   }
-  return { c: A.c, a: A.a, l };
+  return A.nb != null ? { c: A.c, a: A.a, nb: A.nb, l } : { c: A.c, a: A.a, l };
 }
 function commit(st) {
   if (isFx(S.col.pen) && st.c === penColor()) { fxIdx++; drawTools(); }
@@ -9126,7 +9157,7 @@ const core_verOf = u => { const m = /^\/_f\/([^/?#]+)\//.exec(u || ''); return m
 /* Own address (GitHub Pages, Dec 10): there the page is the top window, so Safari keeps its storage (on the Claude
    link it's an embedded third party and iOS wipes it when the app closes). build-site.py stamps core_BUILD and writes
    version.json next to the page; a newer version.json means a new publish. */
-const core_BUILD = '20261215-141655';
+const core_BUILD = '20261218-235440';
 const core_own = !core_verOf(location.pathname) && location.protocol === 'https:' && (() => { try { return window.top === window.self; } catch (_) { return false; } })();
 const core_myVer = () => core_verOf(location.pathname) || (core_own && core_BUILD !== 'dev' ? core_BUILD : '');
 const core_justUpdated = (() => { try {
